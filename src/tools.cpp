@@ -143,18 +143,44 @@ bool extractZip(const std::wstring& zip, const std::wstring& dest) {
     return false;
 }
 
+// True when `file` lives inside `dir` (case-insensitive prefix test).
+bool insideDir(const std::wstring& file, const std::wstring& dir) {
+    if (file.empty() || dir.empty() || file.size() <= dir.size()) return false;
+    return _wcsnicmp(file.c_str(), dir.c_str(), dir.size()) == 0;
+}
+
+// Where to write an installed/updated tool: overwrite the copy that is
+// actually in use (portable package beside the EXE, or the app tool folder),
+// and use the app tool folder otherwise (it wins over PATH).
+std::wstring toolTarget(const wchar_t* baseName) {
+    const std::wstring fallback = toolsDir() + L"\\" + baseName + L".exe";
+    const std::wstring current = resolveTool(baseName);
+    if (current.empty()) return fallback;
+    if (insideDir(current, executableDir()) || insideDir(current, toolsDir()))
+        return current;
+    return fallback;
+}
+
 bool installYtdlp(HWND hwnd) {
-    const std::wstring dir = toolsDir();
-    if (!ensureDir(dir)) {
+    const std::wstring dest = toolTarget(L"yt-dlp");
+    const std::wstring fallback = toolsDir() + L"\\yt-dlp.exe";
+    if (!ensureDir(toolsDir())) {
         proc::postLog(hwnd, "[error] cannot create the tools folder");
         return false;
     }
     proc::postLog(hwnd, "[setup] downloading yt-dlp ...");
-    const std::wstring dest = dir + L"\\yt-dlp.exe";
     // yt-dlp.exe is ~17 MB; anything smaller means an error page.
     if (!download(kYtdlpUrl, dest, 4 * 1024 * 1024)) {
-        proc::postLog(hwnd, "[error] yt-dlp download failed");
-        return false;
+        // The copy beside the EXE may be read-only: fall back to the app folder.
+        if (dest != fallback && download(kYtdlpUrl, fallback, 4 * 1024 * 1024)) {
+            proc::postLog(hwnd, "[warn] the bundled yt-dlp.exe could not be "
+                                "replaced (read-only folder). An updated copy was "
+                                "saved to the app tools folder; delete the bundled "
+                                "yt-dlp.exe so the new one is used.");
+        } else {
+            proc::postLog(hwnd, "[error] yt-dlp download failed");
+            return false;
+        }
     }
     proc::postLog(hwnd, "[setup] yt-dlp installed");
     return true;
@@ -195,11 +221,18 @@ bool installFfmpeg(HWND hwnd) {
         return false;
     }
 
-    const std::wstring dest = dir + L"\\ffmpeg.exe";
-    DeleteFileW(dest.c_str());
-    if (!MoveFileExW(found.c_str(), dest.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+    // Overwrite the copy the app actually uses (portable package or app folder).
+    std::wstring dest = toolTarget(L"ffmpeg");
+    const std::wstring fallback = dir + L"\\ffmpeg.exe";
+    auto place = [&](const std::wstring& target) {
+        DeleteFileW(target.c_str());
+        if (MoveFileExW(found.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING))
+            return true;
         // Different volume or a lock: copy instead.
-        if (!CopyFileW(found.c_str(), dest.c_str(), FALSE)) {
+        return CopyFileW(found.c_str(), target.c_str(), FALSE) != 0;
+    };
+    if (!place(dest)) {
+        if (dest == fallback || !place(fallback)) {
             proc::postLog(hwnd, "[error] could not place ffmpeg.exe");
             removeTree(tempDir);
             return false;
