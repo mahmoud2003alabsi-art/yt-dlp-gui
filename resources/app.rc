@@ -1,0 +1,10 @@
+// ============================================================
+//  app.rc — Windows resources
+//  Embeds app.manifest (visual styles + per-monitor DPI) into the
+//  EXE. Build with:
+//      windres -I resources resources/app.rc -O coff -o app.res
+//  (CMake and CI do this automatically.)
+// ============================================================
+#include <windows.h>
+
+1 RT_MANIFEST "app.manifest"

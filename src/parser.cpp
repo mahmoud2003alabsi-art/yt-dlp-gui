@@ -254,15 +254,6 @@ double parseClock(const std::string& tok) {
     return -1.0;
 }
 
-// Trailing token of a string ("a b c" -> "c"). Empty when none.
-std::string lastToken(const std::string& s) {
-    size_t end = s.size();
-    while (end > 0 && std::isspace(static_cast<unsigned char>(s[end - 1]))) --end;
-    size_t start = end;
-    while (start > 0 && !std::isspace(static_cast<unsigned char>(s[start - 1]))) --start;
-    return s.substr(start, end - start);
-}
-
 } // namespace
 
 // ---- public: format selectors ------------------------------------------
@@ -402,11 +393,21 @@ std::optional<ProgressInfo> parseProgressLine(const std::string& line) {
     }
 
     // ---- ETA --------------------------------------------------------------
+    // The token *right after* "ETA": fragmented downloads append extra
+    // text ("... ETA 00:30 (frag 5/10)"), so the last token is wrong.
     {
         size_t ep = line.find("ETA");
         if (ep != std::string::npos) {
-            std::string tok = lastToken(line.substr(ep));
-            if (tok != "ETA" && tok != "--:--" && tok != "Unknown")
+            size_t i = ep + 3;
+            while (i < line.size() &&
+                   std::isspace(static_cast<unsigned char>(line[i])))
+                ++i;
+            size_t j = i;
+            while (j < line.size() &&
+                   !std::isspace(static_cast<unsigned char>(line[j])))
+                ++j;
+            std::string tok = line.substr(i, j - i);
+            if (!tok.empty() && tok != "--:--" && tok != "Unknown")
                 info.etaSec = parseClock(tok);
         }
     }

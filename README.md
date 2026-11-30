@@ -16,12 +16,15 @@
 
 - **جلب الجودات المتاحة فعليًا** من الفيديو نفسه (وليس قائمة ثابتة) مع عنوان الفيديو.
 - **واجهة عربية RTL** كاملة مع خط واضح ولوحة سجل مباشرة.
-- **شريط تقدم حيّ** يعرض النسبة المئوية والسرعة والوقت المتبقي والحجم الإجمالي.
-- **خيارات صوت فقط** (m4a/webm) تُحمَّل كصوت مباشرة، وأفضل جودة تجمع الفيديو+الصوت.
+- **نافذة قابلة للتحجيم** بتنسيق يتمدّد مع الحجم، وواضحة على الشاشات عالية الدقة (High-DPI).
+- **شريط تقدم حيّ** يعرض النسبة المئوية والسرعة والوقت المتبقي والحجم المُنزَّل/الإجمالي.
+- **خيارات صوت فقط** (m4a/webm) تُحمَّل كما هي بدون إعادة ترميز، مع صفّ **MP3** لمن يريد التحويل.
+- **أفضل جودة** تجمع الفيديو+الصوت تلقائيًا (mp4 مع بديل mkv).
+- **أسماء ملفات عربية** محفوظة كما هي (بدون تقييدها بحروف لاتينية).
 - **اختيار مجلد الحفظ** (الافتراضي: `Videos\yt-dlp-gui`).
-- **سجل تحميلات** بطابع زمني يعرض مخرجات yt-dlp لحظة بلحظة.
-- **زر إلغاء** يقتل شجرة عملية yt-dlp بالكامل (مع ffmpeg التابعة).
-- **كشف تلقائي** لغياب yt-dlp عند بدء التشغيل مع رسالة إرشادية.
+- **سجل تحميلات** بطابع زمني يعرض مخرجات yt-dlp لحظة بلحظة (بما فيها تحذيرات stderr).
+- **زر إلغاء** يقتل شجرة عملية yt-dlp بالكامل (مع ffmpeg التابعة) فورًا.
+- **كشف تلقائي** لـ yt-dlp و ffmpeg: يبحث بجانب البرنامج أولًا ثم في `PATH`.
 - **GitHub Actions** تبني الـ EXE تلقائيًا مع كل دفعة (push) — حمّل artifact من صفحة Actions.
 
 ## المتطلبات
@@ -63,11 +66,17 @@ cmake --build build -j
 ### بنية سطر الأوامر المباشرة (بدون CMake)
 
 ```bash
+# 1) الموارد: ملفّ البيان (visual styles + دعم DPI) يُدمج داخل الـ EXE
+windres -I resources resources/app.rc -O coff -o app.res
+
+# 2) البرنامج
 x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
-    src/main.cpp src/downloader.cpp src/parser.cpp \
+    src/main.cpp src/downloader.cpp src/parser.cpp app.res \
     -o yt-dlp-gui.exe \
     -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid
 ```
+
+> ملف `resources/app.rc` يُدمج تلقائيًا عند البناء عبر CMake أو عبر GitHub Actions.
 
 ## الاختبارات
 
@@ -86,6 +95,9 @@ yt-dlp-gui/
 │   └── main.cpp         # واجهة Win32 الرسومية
 ├── tests/
 │   └── test_parser.cpp  # اختبارات وحدة للمحلل
+├── resources/
+│   ├── app.rc           # الموارد (يُضمّن البيان)
+│   └── app.manifest     # Visual styles + دعم DPI
 ├── CMakeLists.txt
 └── README.md
 ```
@@ -100,8 +112,9 @@ yt-dlp-gui/
 
 ## ملاحظات
 
-- أسماء الملفات تُقيَّد بـ `--restrict-filenames` لضمان توافقها مع كل أنظمة الملفات (يمكن إزالة هذا الخيار من `downloader.cpp` إذا أردت أسماء عربية كاملة).
-- أمر الإلغاء يستخدم `taskkill /T /F` لضمان إنهاء yt-dlp وأي عملية ffmpeg تابعة.
+- تُحفظ أسماء الملفات بلغتها الأصلية (العربية وغيرها). أضف `--restrict-filenames` داخل `buildArgs()` إن أردت أسماء لاتينية فقط.
+- أمر الإلغاء يستخدم `taskkill /T /F` لإنهاء yt-dlp وأي عملية ffmpeg تابعة، حتى لو ضغطت «إلغاء» قبل بدء العملية.
+- مخرجات `stderr` تُقرأ في خيط منفصل، لذلك لا تُفسِد بيانات `yt-dlp -J` ولا تُوقف التحميل عند امتلاء الأنبوب.
 - البرنامج لا يحتوي على أي تتبّع أو إعلانات؛ إنه غلاف بسيط حول yt-dlp.
 
 ## الترخيص
@@ -128,12 +141,15 @@ A C++17 Windows GUI front-end for **yt-dlp**, written against the raw Win32 API 
 
 - **Real available qualities** fetched from the video itself (not a fixed list), with the video title.
 - Native **RTL Arabic interface** with a live log panel.
-- **Live progress bar**: percent, speed, ETA and total size.
-- **Audio-only options** (m4a/webm) downloaded directly as audio.
+- **Resizable window** with a responsive layout, crisp on **high-DPI** screens.
+- **Live progress bar**: percent, speed, ETA and downloaded/total size.
+- **Audio-only options** (m4a/webm) kept as-is, plus an **MP3** conversion row.
+- **Best quality** merges video+audio automatically (mp4, falling back to mkv).
+- **Unicode file names** preserved (Arabic titles stay readable).
 - **Output folder picker** (default: `Videos\yt-dlp-gui`).
-- **Timestamped download log** streaming yt-dlp output.
-- **Cancel button** that kills the whole yt-dlp process tree.
-- Automatic **yt-dlp detection** at startup with a helpful warning.
+- **Timestamped download log** streaming yt-dlp output, stderr warnings included.
+- **Cancel button** that kills the whole yt-dlp process tree immediately.
+- **Automatic yt-dlp / ffmpeg detection**: next to the app first, then `PATH`.
 
 ## Requirements
 
@@ -174,11 +190,17 @@ Open the folder (File → Open → CMake...), select the x64-Release configurati
 ### Plain command line (no CMake)
 
 ```bash
+# 1) Resources: the manifest (visual styles + DPI awareness) goes into the EXE
+windres -I resources resources/app.rc -O coff -o app.res
+
+# 2) The app
 x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
-    src/main.cpp src/downloader.cpp src/parser.cpp \
+    src/main.cpp src/downloader.cpp src/parser.cpp app.res \
     -o yt-dlp-gui.exe \
     -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid
 ```
+
+> `resources/app.rc` is compiled automatically by CMake and by the GitHub Actions build.
 
 ## Tests
 
@@ -197,6 +219,9 @@ yt-dlp-gui/
 │   └── main.cpp          # Win32 GUI
 ├── tests/
 │   └── test_parser.cpp   # parser unit tests
+├── resources/
+│   ├── app.rc            # resources (embeds the manifest)
+│   └── app.manifest      # visual styles + DPI awareness
 ├── CMakeLists.txt
 └── README.md
 ```
@@ -211,8 +236,9 @@ yt-dlp-gui/
 
 ## Notes
 
-- File names are sanitized with `--restrict-filenames` for maximum filesystem compatibility (remove it in `downloader.cpp` if you want full Unicode names).
-- Cancel uses `taskkill /T /F` so yt-dlp and any child ffmpeg processes are all terminated.
+- File names keep their original language (Arabic and others); add `--restrict-filenames` in `buildArgs()` if you prefer ASCII-only names.
+- Cancel uses `taskkill /T /F` so yt-dlp and any child ffmpeg processes all die — even when Cancel is pressed before the process has started.
+- stdout and stderr are read on separate threads, so a chatty stderr never corrupts `yt-dlp -J` output nor blocks the pipe.
 - No telemetry, no ads — just a thin wrapper around yt-dlp.
 
 ## License

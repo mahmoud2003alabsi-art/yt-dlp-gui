@@ -62,6 +62,34 @@ int main() {
         CHECK(p.has_value());
         if (p) CHECK(std::fabs(p->etaSec - 3723.0) < 1e-9);
     }
+    {
+        // Fragmented (HLS/DASH) downloads append "(frag n/m)" after the ETA.
+        auto p = parseProgressLine(
+            "[download]  42.1% of ~  45.67MiB at    1.23MiB/s ETA 00:30 (frag 5/10)");
+        CHECK(p.has_value());
+        if (p) {
+            CHECK(std::fabs(p->percent - 42.1) < 1e-9);
+            CHECK(std::fabs(p->etaSec - 30.0) < 1e-9);
+            CHECK(p->totalSize == static_cast<int64_t>(45.67 * 1024 * 1024));
+            CHECK(std::fabs(p->speedBps - 1.23 * 1024 * 1024) < 1.0);
+        }
+    }
+    {
+        // Unknown speed must not be mistaken for a byte rate.
+        auto p = parseProgressLine(
+            "[download]   0.0% of 10.00MiB at  Unknown B/s ETA Unknown");
+        CHECK(p.has_value());
+        if (p) {
+            CHECK(p->speedBps == 0.0);
+            CHECK(p->etaSec < 0);
+        }
+    }
+    {
+        // Downloaded bytes are derived from percent * total size.
+        auto p = parseProgressLine("[download]  50.0% of 100.00MiB at 5.00MiB/s ETA 00:10");
+        CHECK(p.has_value());
+        if (p) CHECK(p->downloaded == static_cast<int64_t>(50.0 * 1024 * 1024));
+    }
 
     // ---- format selectors ------------------------------------------------
     CHECK(formatSelectorFor(Quality::Best) == "bestvideo+bestaudio/best");
