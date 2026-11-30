@@ -74,6 +74,10 @@ jobs:
           unzip -q ffmpeg.zip -d ffmpeg_tmp
           find ffmpeg_tmp -name ffmpeg.exe -exec cp {} release/ \;
 
+          # The package is useless without all three files: fail loudly.
+          for f in yt-dlp-gui.exe yt-dlp.exe ffmpeg.exe README.txt; do
+            test -f "release/$f" || { echo "missing release/$f"; exit 1; }
+          done
           ls -la release
           (cd release && zip -q -r ../yt-dlp-gui-portable.zip .)
           ls -la yt-dlp-gui-portable.zip
