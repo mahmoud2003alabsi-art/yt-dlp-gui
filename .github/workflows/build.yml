@@ -29,11 +29,15 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -o test_parser tests/test_parser.cpp src/parser.cpp
           ./test_parser
 
-      - name: Build (CMake + MinGW)
+      - name: Build EXE (MinGW g++)
         shell: msys2 {0}
         run: |
-          cmake -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
-          cmake --build build -j
+          mkdir -p build
+          g++ -std=c++17 -O2 -Wall -Wextra -municode -mwindows \
+            -static -static-libgcc -static-libstdc++ \
+            src/main.cpp src/downloader.cpp src/parser.cpp \
+            -o build/yt-dlp-gui.exe \
+            -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid
           ls -la build/yt-dlp-gui.exe
 
       - name: Upload artifact
@@ -42,10 +46,3 @@ jobs:
           name: yt-dlp-gui-windows
           path: build/yt-dlp-gui.exe
           if-no-files-found: error
-
-      - name: Upload test source (optional)
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-parser-binary
-          path: test_parser.exe
-          if-no-files-found: ignore
