@@ -22,6 +22,7 @@ if(WIN32)
         src/main.cpp
         src/downloader.cpp
         src/parser.cpp
+        src/tools.cpp
         resources/app.rc
     )
     target_link_libraries(yt-dlp-gui PRIVATE
@@ -32,6 +33,7 @@ if(WIN32)
         advapi32
         ole32
         uuid
+        urlmon
     )
     if(MINGW)
         target_link_options(yt-dlp-gui PRIVATE -municode)

@@ -24,22 +24,42 @@
 - **اختيار مجلد الحفظ** (الافتراضي: `Videos\yt-dlp-gui`).
 - **سجل تحميلات** بطابع زمني يعرض مخرجات yt-dlp لحظة بلحظة (بما فيها تحذيرات stderr).
 - **زر إلغاء** يقتل شجرة عملية yt-dlp بالكامل (مع ffmpeg التابعة) فورًا.
-- **كشف تلقائي** لـ yt-dlp و ffmpeg: يبحث بجانب البرنامج أولًا ثم في `PATH`.
+- **يدير أدواته بنفسه**: ينزّل/يحدّث yt-dlp و ffmpeg داخل مجلد البرنامج بضغطة زر أو عند أول تشغيل — بدون PATH ولا تثبيت.
+- **كشف تلقائي** لـ yt-dlp و ffmpeg: بجانب البرنامج ← مجلد الأدوات ← `PATH`.
 - **GitHub Actions** تبني الـ EXE تلقائيًا مع كل دفعة (push) — حمّل artifact من صفحة Actions.
 
 ## المتطلبات
 
 | المتطلب | ملاحظات |
 |---|---|
-| Windows 10 / 11 (64-bit) | لا يحتاج مثبّتًا — ملف EXE واحد |
-| [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) | ضع `yt-dlp.exe` في مجلد داخل `PATH` أو بجانب البرنامج |
-| [ffmpeg](https://www.gyan.dev/ffmpeg/builds/) | ضروري لدمج الصوت والصورة (أيضًا في `PATH`) |
+| Windows 10 / 11 (64-bit) | لا يحتاج مثبّتًا — مجلد واحد فقط |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) | **يُجهَّز تلقائيًا** — لا حاجة لتثبيته يدويًا |
+| [ffmpeg](https://github.com/BtbN/FFmpeg-Builds/releases) | **يُجهَّز تلقائيًا** (للدمج ولتحويل MP3) |
 
-## التثبيت والتشغيل
+## التشغيل — طريقتان، كلتاهما بدون أي إعداد
 
-1. ثبّت `yt-dlp.exe` و `ffmpeg.exe` وأضفهما إلى `PATH` (أسهل طريقة: `winget install yt-dlp` ثم `winget install Gyan.FFmpeg`).
-2. شغّل `yt-dlp-gui.exe` — لا حاجة لأي تثبيت.
+### 1) الحزمة الجاهزة (الأسهل، وبدون إنترنت للتنزيل)
+
+من صفحة **Actions** ← آخر تشغيل ناجح ← نزّل الأثر `yt-dlp-gui-portable`، ثم:
+
+1. فكّ ضغط الملف في أي مجلد.
+2. شغّل `yt-dlp-gui.exe` — كل شيء موجود بجانبه (`yt-dlp.exe` و `ffmpeg.exe`).
 3. الصق الرابط، اضغط «جلب الجودات»، اختر الجودة، ثم «تنزيل».
+
+### 2) ملف البرنامج وحده (يجهّز نفسه)
+
+1. شغّل `yt-dlp-gui.exe` (من الأثر `yt-dlp-gui-windows`).
+2. في أول تشغيل يسألك: «هل تريد تنزيل الأدوات تلقائيًا؟» اضغط **نعم** — ينزّل `yt-dlp.exe` و `ffmpeg.exe` ويحفظهما في `%LOCALAPPDATA%\yt-dlp-gui\bin`.
+3. بعدها لا تحتاج أي شيء: البرنامج يستخدم أدواته الخاصة تلقائيًا.
+
+### ترتيب البحث عن الأدوات
+
+`مجلد البرنامج` ← `%LOCALAPPDATA%\yt-dlp-gui\bin` ← `PATH` — ويظهر المسار المستخدم في السجل عند بدء التشغيل.
+
+### زر «⚙ الأدوات»
+
+- إن كانت الأدوات ناقصة: ينزّلها.
+- إن كانت موجودة: يحدّثها (مفيد جدًا إذا توقّف التنزيل لأن المواقع تغيّرت).
 
 ## البناء من المصدر
 
@@ -71,9 +91,9 @@ windres -I resources resources/app.rc -O coff -o app.res
 
 # 2) البرنامج
 x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
-    src/main.cpp src/downloader.cpp src/parser.cpp app.res \
+    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp app.res \
     -o yt-dlp-gui.exe \
-    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid
+    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon
 ```
 
 > ملف `resources/app.rc` يُدمج تلقائيًا عند البناء عبر CMake أو عبر GitHub Actions.
@@ -92,12 +112,16 @@ yt-dlp-gui/
 ├── src/
 │   ├── parser.h/.cpp    # تحليل أسطر تقدم yt-dlp (دوال نقية قابلة للاختبار)
 │   ├── downloader.h/.cpp# محرك التحميل: خيط + أنبوب + رسائل للواجهة
+│   ├── tools.h/.cpp     # تنزيل yt-dlp و ffmpeg تلقائيًا + فكّ ضغط ffmpeg
+│   ├── proc.h           # مساعدات تشغيل العمليات والتقاط المخرجات
+│   ├── messages.h       # رسائل الخيوط إلى الواجهة (WM_APP_*)
 │   └── main.cpp         # واجهة Win32 الرسومية
 ├── tests/
 │   └── test_parser.cpp  # اختبارات وحدة للمحلل
 ├── resources/
 │   ├── app.rc           # الموارد (يُضمّن البيان)
-│   └── app.manifest     # Visual styles + دعم DPI
+│   ├── app.manifest     # Visual styles + دعم DPI
+│   └── PORTABLE-README.txt  # ملف التعليمات داخل الحزمة الجاهزة
 ├── CMakeLists.txt
 └── README.md
 ```
@@ -149,21 +173,44 @@ A C++17 Windows GUI front-end for **yt-dlp**, written against the raw Win32 API 
 - **Output folder picker** (default: `Videos\yt-dlp-gui`).
 - **Timestamped download log** streaming yt-dlp output, stderr warnings included.
 - **Cancel button** that kills the whole yt-dlp process tree immediately.
-- **Automatic yt-dlp / ffmpeg detection**: next to the app first, then `PATH`.
+- **Self-managing tools**: downloads/updates yt-dlp and ffmpeg into its own folder on demand — no `PATH`, no installers.
+- **Automatic detection** order: app folder → app tool folder → `PATH`.
 
 ## Requirements
 
 | Requirement | Notes |
 |---|---|
-| Windows 10 / 11 (64-bit) | Single portable EXE, no installer |
-| [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) | `yt-dlp.exe` in `PATH` or next to the app |
-| [ffmpeg](https://www.gyan.dev/ffmpeg/builds/) | Required for merging and MP3 conversion (also in `PATH`) |
+| Windows 10 / 11 (64-bit) | One portable folder, no installer |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) | **Installed automatically** — nothing to do by hand |
+| [ffmpeg](https://github.com/BtbN/FFmpeg-Builds/releases) | **Installed automatically** (merging + MP3) |
 
-## Install & Run
+## Run it — two ways, both zero-setup
 
-1. Install yt-dlp and ffmpeg and add them to `PATH` (easiest: `winget install yt-dlp`, then `winget install Gyan.FFmpeg`).
-2. Run `yt-dlp-gui.exe` — no installation needed.
-3. Paste a URL, pick a quality, press **Download**.
+### 1) Ready-made package (easiest, works offline)
+
+From the **Actions** tab, open the last green run and download the
+`yt-dlp-gui-portable` artifact, then:
+
+1. Unzip it anywhere.
+2. Run `yt-dlp-gui.exe` — `yt-dlp.exe` and `ffmpeg.exe` are already beside it.
+3. Paste a URL, press **Fetch qualities**, pick one, press **Download**.
+
+### 2) The bare EXE (sets itself up)
+
+1. Run `yt-dlp-gui.exe` (artifact `yt-dlp-gui-windows`).
+2. On first start it asks "download the tools automatically?" — press **Yes**;
+   `yt-dlp.exe` and `ffmpeg.exe` land in `%LOCALAPPDATA%\yt-dlp-gui\bin`.
+3. That's it: the app always prefers its own copies.
+
+### Tool lookup order
+
+`app folder` → `%LOCALAPPDATA%\yt-dlp-gui\bin` → `PATH`; the path in use is
+logged at startup.
+
+### The "⚙ Tools" button
+
+- Missing tools → it downloads them.
+- Tools present → it updates them (handy whenever a site change breaks downloads).
 
 ## Building from Source
 
@@ -195,9 +242,9 @@ windres -I resources resources/app.rc -O coff -o app.res
 
 # 2) The app
 x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
-    src/main.cpp src/downloader.cpp src/parser.cpp app.res \
+    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp app.res \
     -o yt-dlp-gui.exe \
-    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid
+    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon
 ```
 
 > `resources/app.rc` is compiled automatically by CMake and by the GitHub Actions build.
@@ -215,13 +262,17 @@ g++ -std=c++17 -o test_parser tests/test_parser.cpp src/parser.cpp && ./test_par
 yt-dlp-gui/
 ├── src/
 │   ├── parser.h/.cpp     # yt-dlp progress-line parsing (pure, testable)
-│   ├── downloader.h/.cpp # engine: thread + pipe + GUI messages
+│   ├── downloader.h/.cpp # engine: thread + pipes + GUI messages
+│   ├── tools.h/.cpp      # in-app yt-dlp / ffmpeg download + unzip
+│   ├── proc.h            # child-process helpers (pipes, quoting, kill)
+│   ├── messages.h        # worker -> GUI messages (WM_APP_*)
 │   └── main.cpp          # Win32 GUI
 ├── tests/
 │   └── test_parser.cpp   # parser unit tests
 ├── resources/
 │   ├── app.rc            # resources (embeds the manifest)
-│   └── app.manifest      # visual styles + DPI awareness
+│   ├── app.manifest      # visual styles + DPI awareness
+│   └── PORTABLE-README.txt  # instructions shipped in the portable zip
 ├── CMakeLists.txt
 └── README.md
 ```

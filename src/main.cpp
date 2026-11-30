@@ -32,6 +32,7 @@
 
 #include "downloader.h"
 #include "parser.h"
+#include "tools.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "comctl32.lib")
@@ -59,7 +60,8 @@ enum {
     IDC_BROWSE     = 1015,
     IDC_LBL_URL    = 1016,
     IDC_LBL_QUALITY= 1017,
-    IDC_LBL_DIR    = 1018
+    IDC_LBL_DIR    = 1018,
+    IDC_SETUP      = 1019    // "⚙ الأدوات" — download/update yt-dlp + ffmpeg
 };
 
 // ------------------------------------------------------------
@@ -68,6 +70,7 @@ enum {
 static HINSTANCE g_hInst;
 static HWND g_hUrl, g_hFetch, g_hDownload, g_hCancel, g_hQuality;
 static HWND g_hProgress, g_hStatus, g_hLog, g_hTitle, g_hDir, g_hBrowse;
+static HWND g_hSetup;
 static HWND g_lblUrl, g_lblQuality, g_lblDir;
 static ytdlp_gui::Downloader g_downloader;
 static ytdlp_gui::VideoInfo g_video;   // last fetched formats
@@ -235,6 +238,7 @@ static void fillQualityCombo(const ytdlp_gui::VideoInfo& v) {
 //  Busy state
 // ------------------------------------------------------------
 static void setBusy(bool busy) {
+    EnableWindow(g_hSetup, !busy);
     EnableWindow(g_hFetch, !busy);
     EnableWindow(g_hDownload, !busy && !g_comboIds.empty());
     EnableWindow(g_hUrl, !busy);
@@ -336,15 +340,17 @@ static void layoutChildren(HWND hwnd) {
     MoveWindow(g_hDownload, m, y, btnW, rowH, TRUE);
     MoveWindow(g_hCancel, m + btnW + gap, y, cancelW, rowH, TRUE);
 
-    // ---- row 4: [browse]  [dir edit]  [label] --------------------------
+    // ---- row 4: [tools][browse]  [dir edit]  [label] -------------------
     y += rowH + S(6);
     const int browseW = S(100);
+    const int setupW  = S(104);
     MoveWindow(g_lblDir, right - labelW, y + S(5), labelW, lineH, TRUE);
-    const int dirX = m + browseW + gap;
+    const int dirX = m + setupW + gap + browseW + gap;
     int dirW = (right - labelW - gap) - dirX;
     if (dirW < S(140)) dirW = S(140);
     MoveWindow(g_hDir, dirX, y, dirW, rowH, TRUE);
-    MoveWindow(g_hBrowse, m, y, browseW, rowH, TRUE);
+    MoveWindow(g_hBrowse, m + setupW + gap, y, browseW, rowH, TRUE);
+    MoveWindow(g_hSetup, m, y, setupW, rowH, TRUE);
 
     // ---- progress / status --------------------------------------------
     y += rowH + S(10);
@@ -407,14 +413,59 @@ static std::wstring defaultDownloadDir() {
     return out;
 }
 
-static void showMissingYtDlpHelp(HWND hwnd) {
-    MessageBoxW(hwnd,
-        L"لم يتم العثور على yt-dlp.\n\n"
-        L"ضع yt-dlp.exe في نفس مجلد البرنامج، أو ثبّته وأضفه إلى PATH:\n"
-        L"    winget install yt-dlp\n\n"
-        L"أو حمّله من:\n"
-        L"    https://github.com/yt-dlp/yt-dlp/releases",
-        L"yt-dlp غير مثبّت", MB_ICONWARNING | MB_OK | MB_RTLREADING);
+// ------------------------------------------------------------
+//  Tools setup (yt-dlp + ffmpeg), done in-app
+// ------------------------------------------------------------
+static void startToolsSetup(HWND hwnd, bool needYtdlp, bool needFfmpeg) {
+    if (ytdlp_gui::setupRunning()) return;
+    setBusy(true);
+    SendMessageW(g_hProgress, PBM_SETPOS, 0, 0);
+    // Indeterminate progress: downloads do not report byte progress.
+    SendMessageW(g_hProgress, PBM_SETMARQUEE, TRUE, 40);
+    setStatus(L"جارٍ تنزيل الأدوات… قد يستغرق دقائق");
+    logLineW(L"[setup] downloading yt-dlp/ffmpeg into " + ytdlp_gui::toolsDir());
+    if (!ytdlp_gui::setupToolsAsync(hwnd, needYtdlp, needFfmpeg)) {
+        SendMessageW(g_hProgress, PBM_SETMARQUEE, FALSE, 0);
+        setBusy(false);
+        setStatus(L"هناك عملية قيد التنفيذ بالفعل");
+    }
+}
+
+// Asks the user (Arabic) and, on "yes", downloads whatever is missing.
+// With everything installed the same button offers an update instead.
+static void promptToolsSetup(HWND hwnd) {
+    if (ytdlp_gui::setupRunning()) return;
+    g_ytdlp  = ytdlp_gui::resolveTool(L"yt-dlp");
+    g_ffmpeg = ytdlp_gui::resolveTool(L"ffmpeg");
+
+    bool needYtdlp = g_ytdlp.empty();
+    bool needFfmpeg = g_ffmpeg.empty();
+
+    if (!needYtdlp && !needFfmpeg) {
+        if (MessageBoxW(hwnd,
+                L"الأدوات جاهزة بالفعل:\n"
+                L"yt-dlp + ffmpeg\n\n"
+                L"هل تريد تحديثها الآن؟\n"
+                L"(يفيد إذا توقّف التنزيل بسبب تغييرات المواقع)",
+                L"تحديث الأدوات",
+                MB_ICONQUESTION | MB_YESNO | MB_RTLREADING) != IDYES)
+            return;
+        needYtdlp = needFfmpeg = true;
+    } else {
+        std::wstring q = L"لكي يعمل البرنامج كاملًا يحتاج تنزيل:\n\n";
+        if (needYtdlp)  q += L"  • yt-dlp   (محرّك التنزيل — ضروري)\n";
+        if (needFfmpeg) q += L"  • ffmpeg   (دمج الصوت مع الصورة + MP3)\n";
+        q += L"\nسيُحمَّلان تلقائيًا ويُحفظان داخل مجلد البرنامج،\n"
+             L"ثم يعمل كل شيء بدون أي إعداد.\n\n"
+             L"هل تريد التنزيل الآن؟ (يحتاج إنترنت)";
+        if (MessageBoxW(hwnd, q.c_str(), L"تجهيز الأدوات",
+                        MB_ICONQUESTION | MB_YESNO | MB_RTLREADING) != IDYES) {
+            logLineW(L"[info] tools setup skipped — put yt-dlp.exe and ffmpeg.exe "
+                     L"next to the app if you prefer manual install");
+            return;
+        }
+    }
+    startToolsSetup(hwnd, needYtdlp, needFfmpeg);
 }
 
 // ------------------------------------------------------------
@@ -461,6 +512,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL,
             0, 0, S(10), S(26), hwnd, (HMENU)(INT_PTR)IDC_DIR, g_hInst, nullptr);
         g_hBrowse = makeButton(hwnd, L"استعراض…", IDC_BROWSE, 0, 0, S(10), S(30));
+        g_hSetup  = makeButton(hwnd, L"⚙ الأدوات", IDC_SETUP, 0, 0, S(10), S(30));
 
         // Progress / status / log
         g_hProgress = CreateWindowW(PROGRESS_CLASSW, nullptr,
@@ -487,11 +539,13 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         // Startup environment report.
         if (!g_ytdlp.empty())
             logLineW(L"[info] yt-dlp: " + g_ytdlp);
+        else
+            logLineW(L"[warn] yt-dlp not found — press «⚙ الأدوات» to install it");
         if (!g_ffmpeg.empty())
             logLineW(L"[info] ffmpeg: " + g_ffmpeg);
         else
-            logLineW(L"[warn] ffmpeg not found — merging video+audio and MP3 "
-                     L"conversion will fail. Install it and add it to PATH.");
+            logLineW(L"[warn] ffmpeg not found — press «⚙ الأدوات» to install it "
+                     L"(needed to merge audio+video and to make MP3).");
         return 0;
     }
 
@@ -601,6 +655,11 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 logLine("[error] yt-dlp failed — invalid URL or network error "
                         "(see the log above)");
             }
+            if (g_ytdlp.empty()) {
+                // The real fix is to install yt-dlp, so offer it directly.
+                promptToolsSetup(hwnd);
+                return 0;
+            }
             MessageBoxW(hwnd,
                 (L"تعذّر جلب الجودات.\n\n" + why +
                  L"\n\nراجع السجل في الأسفل لتفاصيل الخطأ.").c_str(),
@@ -647,6 +706,25 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             logLine("[done] download finished successfully");
         }
         setBusy(false);
+        return 0;
+    }
+
+    case ytdlp_gui::WM_APP_TOOLS: {
+        auto* r = reinterpret_cast<ytdlp_gui::ToolsResult*>(wParam);
+        SendMessageW(g_hProgress, PBM_SETMARQUEE, FALSE, 0);
+        SendMessageW(g_hProgress, PBM_SETPOS, 0, 0);
+        setBusy(false);
+        g_ytdlp  = r->ytdlpPath;
+        g_ffmpeg = r->ffmpegPath;
+        if (!r->ytdlpPath.empty())  logLineW(L"[info] yt-dlp: " + r->ytdlpPath);
+        if (!r->ffmpegPath.empty()) logLineW(L"[info] ffmpeg: " + r->ffmpegPath);
+        logLineW(r->message);
+        setStatus(r->message);
+        if (!r->ytdlpOk) {
+            MessageBoxW(hwnd, r->message.c_str(), L"لم تكتمل الأدوات",
+                        MB_ICONERROR | MB_OK | MB_RTLREADING);
+        }
+        delete r;
         return 0;
     }
 
@@ -712,6 +790,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             opts.url = url;
             opts.outputDir = dir;
             opts.ytdlpPath = g_ytdlp;
+            opts.ffmpegAvailable = !g_ffmpeg.empty();
             const int sel = ComboBox_GetCurSel(g_hQuality);
             if (sel >= 0 && sel < (int)g_comboIds.size()) {
                 if (!g_comboIds[sel].empty()) {
@@ -723,6 +802,11 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 opts.audioOnlyMp3 = g_comboMp3[sel];
             }
 
+            if (!opts.ffmpegAvailable) {
+                logLineW(L"[warn] ffmpeg is missing: downloading a single "
+                         L"ready-made stream (lower quality) — press «⚙ الأدوات» "
+                         L"to install it for 1080p+ and MP3");
+            }
             logLine("[start] " + wideToUtf8(opts.url));
             SendMessageW(g_hProgress, PBM_SETPOS, 0, 0);
             if (!g_downloader.start(opts, hwnd)) {
@@ -737,10 +821,19 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         }
 
         if (id == IDC_CANCEL) {
+            if (ytdlp_gui::setupRunning()) {
+                setStatus(L"لا يمكن الإلغاء أثناء تجهيز الأدوات");
+                return 0;
+            }
             logLine("[info] cancellation requested");
             setStatus(L"جارٍ الإلغاء…");
             g_downloader.stop();
             setBusy(false);
+            return 0;
+        }
+
+        if (id == IDC_SETUP) {
+            promptToolsSetup(hwnd);
             return 0;
         }
 
@@ -804,8 +897,8 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
     INITCOMMONCONTROLSEX icc{ sizeof(icc), ICC_WIN95_CLASSES | ICC_PROGRESS_CLASS };
     InitCommonControlsEx(&icc);
 
-    g_ytdlp  = ytdlp_gui::findExecutable(L"yt-dlp");
-    g_ffmpeg = ytdlp_gui::findExecutable(L"ffmpeg");
+    g_ytdlp  = ytdlp_gui::resolveTool(L"yt-dlp");
+    g_ffmpeg = ytdlp_gui::resolveTool(L"ffmpeg");
 
     WNDCLASSW wc{};
     wc.lpfnWndProc = WndProc;
@@ -833,7 +926,8 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
     ShowWindow(hwnd, nCmdShow);
     UpdateWindow(hwnd);
 
-    if (g_ytdlp.empty()) showMissingYtDlpHelp(hwnd);
+    // First run / missing tools: offer the in-app download immediately.
+    if (g_ytdlp.empty() || g_ffmpeg.empty()) promptToolsSetup(hwnd);
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {

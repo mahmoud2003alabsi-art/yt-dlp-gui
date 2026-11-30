@@ -12,16 +12,10 @@
 #include <string>
 #include <thread>
 
+#include "messages.h"
 #include "parser.h"
 
 namespace ytdlp_gui {
-
-// Messages posted to the GUI window. The receiver owns (deletes) the
-// heap-allocated payload in wParam.
-inline constexpr UINT WM_APP_PROGRESS  = WM_APP + 1; // ProgressInfo*
-inline constexpr UINT WM_APP_DONE      = WM_APP + 2; // ProgressInfo* (sentinels)
-inline constexpr UINT WM_APP_LOG       = WM_APP + 3; // std::string* (line)
-inline constexpr UINT WM_APP_FORMATS   = WM_APP + 4; // VideoInfo* (or null on failure)
 
 struct DownloadOptions {
     std::wstring url;
@@ -32,6 +26,7 @@ struct DownloadOptions {
     bool         audioOnly = false;     // audio stream as-is, no re-encode
     std::wstring formatId;              // explicit format_id when non-empty
     std::wstring ytdlpPath = L"yt-dlp"; // full path, or just "yt-dlp" for PATH
+    bool ffmpegAvailable = true;        // false: fall back to non-merging formats
 };
 
 class Downloader {
@@ -78,12 +73,5 @@ private:
 // Builds the full yt-dlp argument list for the given options.
 // Exposed for testing / logging.
 std::wstring buildArgs(const DownloadOptions& opts);
-
-// Absolute directory of the running EXE ("" when it cannot be resolved).
-std::wstring executableDir();
-
-// Looks for `<baseName>.exe` next to the app first, then in PATH.
-// Returns the full path, or an empty string when it is not installed.
-std::wstring findExecutable(const std::wstring& baseName);
 
 } // namespace ytdlp_gui
