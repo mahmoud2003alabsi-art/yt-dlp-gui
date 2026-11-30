@@ -1,0 +1,17 @@
+# Build directories
+build/
+out/
+*.o
+*.obj
+
+# Compiled binaries (built by CI, not committed)
+*.exe
+
+# IDE files
+.vscode/
+.idea/
+*.user
+
+# OS junk
+Thumbs.db
+.DS_Store

@@ -1,0 +1,51 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2/MinGW-w64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+
+      - name: Run unit tests
+        shell: msys2 {0}
+        run: |
+          g++ -std=c++17 -Wall -Wextra -o test_parser tests/test_parser.cpp src/parser.cpp
+          ./test_parser
+
+      - name: Build (CMake + MinGW)
+        shell: msys2 {0}
+        run: |
+          cmake -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j
+          ls -la build/yt-dlp-gui.exe
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yt-dlp-gui-windows
+          path: build/yt-dlp-gui.exe
+          if-no-files-found: error
+
+      - name: Upload test source (optional)
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-parser-binary
+          path: test_parser.exe
+          if-no-files-found: ignore
