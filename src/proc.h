@@ -56,7 +56,7 @@ inline void postLog(HWND hwnd, const std::string& utf8Line) {
     // the object has to be freed here instead.
     if (!PostMessageW(hwnd, WM_APP_LOG, reinterpret_cast<WPARAM>(m), 0))
         delete m;
-}
+} // NOSONAR(cpp:S3584): WM_APP_LOG hands m to the window procedure, which deletes it
 
 // Reads the whole pipe into one string (used for `yt-dlp -J`).
 inline std::string readAll(HANDLE h) {

@@ -28,7 +28,7 @@ void postDone(HWND hwnd, double sentinel, DWORD exitCode) {
     if (!PostMessageW(hwnd, WM_APP_DONE, reinterpret_cast<WPARAM>(p),
                       (LPARAM)exitCode))
         delete p;   // the GUI thread owns the object once the post succeeds
-}
+} // NOSONAR(cpp:S3584): WM_APP_DONE hands p to the window procedure, which deletes it
 
 void postFormatsFailure(HWND hwnd, LPARAM reason) {
     PostMessageW(hwnd, WM_APP_FORMATS, 0, reason);
@@ -204,7 +204,7 @@ void Downloader::run(DownloadOptions opts, HWND hwnd) {
                 if (!PostMessageW(hwnd, WM_APP_PROGRESS,
                                   reinterpret_cast<WPARAM>(p), 0))
                     delete p;
-            }
+            } // NOSONAR(cpp:S3584): WM_APP_PROGRESS hands p to the window procedure
         } else if (!line.empty()) {
             proc::postLog(hwnd, line);
         }
