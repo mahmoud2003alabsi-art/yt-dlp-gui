@@ -21,11 +21,15 @@
 #include <windowsx.h>   // ComboBox_*/Button_* macros
 #include <commctrl.h>
 #include <shlobj.h>
+#include <shellapi.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "downloader.h"
+#include "drive.h"
+#include "picker.h"
 #include "parser.h"
 #include "theme.h"
 #include "tools.h"
@@ -72,12 +76,16 @@ static const wchar_t* const kIconVideo    = L"\uE714";
 enum class Phase { NoUrl, NeedFetch, Fetching, Ready, Downloading };
 
 static HINSTANCE g_hInst;
-static HWND g_hUrl, g_hQuality, g_hPrimary, g_hCancel, g_hDir, g_hBrowse, g_hTools, g_hLog;
+static HWND g_hUrl, g_hPicker, g_hPrimary, g_hCancel, g_hDir, g_hBrowse, g_hTools, g_hLog;
 static ytdlp_gui::Downloader g_downloader;
 static ytdlp_gui::VideoInfo g_video;
 static std::vector<std::string> g_comboIds;
 static std::vector<bool>        g_comboAudio;
 static std::vector<bool>        g_comboMp3;
+// Google Drive rows carry a direct URL instead of a yt-dlp format id.
+static std::vector<std::wstring> g_comboNames;
+static std::vector<std::wstring> g_comboUrls;
+static std::wstring g_qualityCaption = L"الجودة";
 static std::wstring g_ytdlp;
 static std::wstring g_ffmpeg;
 static std::wstring g_videoTitle;
@@ -277,7 +285,7 @@ static void refreshControls(HWND hwnd) {
     EnableWindow(g_hDir, busy ? FALSE : TRUE);
     EnableWindow(g_hBrowse, busy ? FALSE : TRUE);
     EnableWindow(g_hTools, busy ? FALSE : TRUE);
-    EnableWindow(g_hQuality, g_phase == Phase::Ready ? TRUE : FALSE);
+    EnableWindow(g_hPicker, g_phase == Phase::Ready ? TRUE : FALSE);
 
     InvalidateRect(g_hPrimary, nullptr, TRUE);
     InvalidateRect(g_hCancel, nullptr, TRUE);
@@ -349,26 +357,56 @@ static std::vector<QualityRow> buildQualityRows(const ytdlp_gui::VideoInfo& v) {
 }
 
 static void fillQualityCombo(const ytdlp_gui::VideoInfo& v) {
-    SendMessageW(g_hQuality, CB_RESETCONTENT, 0, 0);
     g_comboIds.clear();
     g_comboAudio.clear();
     g_comboMp3.clear();
+    g_comboNames.clear();
+    g_comboUrls.clear();
+    g_qualityCaption = L"الجودة";
+    std::vector<std::wstring> labels;
     for (const QualityRow& r : buildQualityRows(v)) {
-        ComboBox_AddString(g_hQuality, r.label.c_str());
+        labels.push_back(r.label);
         g_comboIds.push_back(r.formatId);
         g_comboAudio.push_back(r.audio);
         g_comboMp3.push_back(r.mp3);
     }
-    ComboBox_SetCurSel(g_hQuality, 0);
+    ytdlp_gui::picker::setItems(g_hPicker, labels);
 }
 
 static void clearQualityCombo(const wchar_t* placeholder) {
-    SendMessageW(g_hQuality, CB_RESETCONTENT, 0, 0);
     g_comboIds.clear();
     g_comboAudio.clear();
     g_comboMp3.clear();
-    ComboBox_AddString(g_hQuality, placeholder);
-    ComboBox_SetCurSel(g_hQuality, 0);
+    g_comboNames.clear();
+    g_comboUrls.clear();
+    ytdlp_gui::picker::setPlaceholder(g_hPicker, placeholder);
+    ytdlp_gui::picker::setItems(g_hPicker, {});
+}
+
+// Fills the drop-down with the videos found in a Drive folder.  Every row
+// shows the file name, its quality and its size before anything is
+// downloaded: "محاضرة 1.mp4 — 1080p • 1.2 GB".
+static void fillDriveCombo(const ytdlp_gui::DriveFetchResult& r) {
+    using namespace ytdlp_gui;
+    clearQualityCombo(L"لا توجد فيديوهات في هذا المجلد");
+    g_qualityCaption = L"الفيديوهات";
+
+    std::vector<std::wstring> labels;
+    for (const DriveFile& f : r.files) {
+        if (!f.video) continue;
+        const std::string q = driveQualityLabel(f);
+        std::wstring label = utf8ToWide(f.name);
+        label += L"   —   " + utf8ToWide(q.empty() ? "الجودة الأصلية" : q);
+        if (f.size > 0) label += L"  •  " + utf8ToWide(humanSize((double)f.size));
+
+        labels.push_back(label);
+        g_comboIds.push_back(f.id);
+        g_comboAudio.push_back(false);
+        g_comboMp3.push_back(false);
+        g_comboNames.push_back(utf8ToWide(sanitizeFileName(f.name)));
+        g_comboUrls.push_back(utf8ToWide(driveMediaUrl(f.id)));
+    }
+    if (!labels.empty()) ytdlp_gui::picker::setItems(g_hPicker, labels);
 }
 
 // ------------------------------------------------------------
@@ -466,8 +504,8 @@ static void layoutChildren(HWND hwnd) {
     // ---- move the controls ----------------------------------------------
     MoveWindow(g_hUrl, L.urlEdit.left, L.urlEdit.top,
                L.urlEdit.right - L.urlEdit.left, L.urlEdit.bottom - L.urlEdit.top, TRUE);
-    MoveWindow(g_hQuality, L.combo.left, L.combo.top,
-               L.combo.right - L.combo.left, S(260), TRUE);
+    MoveWindow(g_hPicker, L.combo.left, L.combo.top,
+               L.combo.right - L.combo.left, L.combo.bottom - L.combo.top, TRUE);
     MoveWindow(g_hPrimary, L.primary.left, L.primary.top,
                L.primary.right - L.primary.left, rowH, TRUE);
     MoveWindow(g_hCancel, L.cancel.left, L.cancel.top,
@@ -529,7 +567,7 @@ static void paintAll(HDC dc, const RECT& client) {
              DT_RIGHT | DT_SINGLELINE | DT_VCENTER);
     drawText(dc, L.capDir, L"مجلد الحفظ", g_fonts.label, mutedColor(),
              DT_RIGHT | DT_SINGLELINE | DT_VCENTER);
-    drawText(dc, L.capQuality, L"الجودة", g_fonts.label, mutedColor(),
+    drawText(dc, L.capQuality, g_qualityCaption.c_str(), g_fonts.label, mutedColor(),
              DT_RIGHT | DT_SINGLELINE | DT_VCENTER);
 
     // video title line
@@ -604,14 +642,11 @@ static UINT windowDpi(HWND hwnd) {
 
 static void applyFonts(HWND hwnd) {
     SendMessageW(g_hUrl, WM_SETFONT, (WPARAM)g_fonts.body, TRUE);
-    SendMessageW(g_hQuality, WM_SETFONT, (WPARAM)g_fonts.body, TRUE);
+    SendMessageW(g_hPicker, WM_SETFONT, (WPARAM)g_fonts.body, TRUE);
     SendMessageW(g_hDir, WM_SETFONT, (WPARAM)g_fonts.body, TRUE);
     SendMessageW(g_hLog, WM_SETFONT, (WPARAM)g_fonts.mono, TRUE);
     for (HWND h : {g_hPrimary, g_hCancel, g_hBrowse, g_hTools})
         SendMessageW(h, WM_SETFONT, (WPARAM)g_fonts.body, TRUE);
-    // The combo's closed height follows the item height, not the font.
-    SendMessageW(g_hQuality, CB_SETITEMHEIGHT, (WPARAM)-1, (LPARAM)S(26));
-    SendMessageW(g_hQuality, CB_SETITEMHEIGHT, 0, (LPARAM)S(26));
     (void)hwnd;
 }
 
@@ -681,6 +716,32 @@ static std::wstring trimmedUrl() {
     return u.substr(b, e - b + 1);
 }
 
+static void startDriveFetch(HWND hwnd, const ytdlp_gui::DriveRef& ref,
+                            const std::wstring& url) {
+    using namespace ytdlp_gui;
+    g_suppressChange = true;
+    SetWindowTextW(g_hUrl, url.c_str());
+    g_suppressChange = false;
+
+    const bool folder = ref.kind == DriveRef::Kind::Folder;
+    g_videoTitle.clear();
+    clearQualityCombo(folder ? L"جارٍ قراءة المجلد…" : L"جارٍ قراءة الملف…");
+    InvalidateRect(hwnd, &L.cardUrl, FALSE);
+    logLine("[drive] " + wideToUtf8(url));
+
+    g_phase = Phase::Fetching;
+    refreshControls(hwnd);
+    setProgress(hwnd, 0, true);
+    setStatus(hwnd, L"جارٍ قراءة Google Drive…", 1);
+
+    if (!g_downloader.fetchDrive(ref, hwnd)) {
+        g_phase = Phase::NeedFetch;
+        refreshControls(hwnd);
+        setProgress(hwnd, 0, false);
+        setStatus(hwnd, L"هناك عملية قيد التنفيذ بالفعل", 0);
+    }
+}
+
 static void startFetch(HWND hwnd) {
     if (busyNow()) return;
     std::wstring u = trimmedUrl();
@@ -689,6 +750,15 @@ static void startFetch(HWND hwnd) {
         SetFocus(g_hUrl);
         return;
     }
+    const std::string u8 = wideToUtf8(u);
+
+    // Google Drive folder / file link: handled by the Drive path, not yt-dlp.
+    const ytdlp_gui::DriveRef drive = ytdlp_gui::parseDriveUrl(u8);
+    if (drive.valid()) {
+        startDriveFetch(hwnd, drive, u);
+        return;
+    }
+
     g_suppressChange = true;
     SetWindowTextW(g_hUrl, u.c_str());
     g_suppressChange = false;
@@ -724,13 +794,32 @@ static void startDownload(HWND hwnd) {
     GetWindowTextW(g_hDir, dir, MAX_PATH);
     if (dir[0]) CreateDirectoryW(dir, nullptr);
 
+    const int selDrive = ytdlp_gui::picker::getSel(g_hPicker);
+    if (selDrive >= 0 && selDrive < (int)g_comboUrls.size() &&
+        !g_comboUrls[selDrive].empty()) {
+        std::wstring dest = dir[0] ? std::wstring(dir) : std::wstring(L".");
+        dest += L"\\" + g_comboNames[selDrive];
+        logLineW(L"[drive] downloading " + g_comboNames[selDrive]);
+        g_phase = Phase::Downloading;
+        refreshControls(hwnd);
+        setProgress(hwnd, 0, true);
+        setStatus(hwnd, L"جارٍ التنزيل…", 1);
+        if (!g_downloader.startUrlDownload(g_comboUrls[selDrive], dest, hwnd)) {
+            g_phase = Phase::Ready;
+            refreshControls(hwnd);
+            setProgress(hwnd, 0, false);
+            setStatus(hwnd, L"هناك عملية قيد التنفيذ بالفعل", 0);
+        }
+        return;
+    }
+
     ytdlp_gui::DownloadOptions opts;
     opts.url = u;
     opts.outputDir = dir;
     opts.ytdlpPath = g_ytdlp;
     opts.ffmpegAvailable = !g_ffmpeg.empty();
 
-    const int sel = ComboBox_GetCurSel(g_hQuality);
+    const int sel = ytdlp_gui::picker::getSel(g_hPicker);
     if (sel >= 0 && sel < (int)g_comboIds.size()) {
         if (!g_comboIds[sel].empty()) {
             std::wstring fid;
@@ -825,15 +914,13 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                                                    (LONG_PTR)urlEditProc);
         // Grey hint inside the empty field (comctl32 v6 -> themed).
         SendMessageW(g_hUrl, EM_SETCUEBANNER, TRUE,
-                     (LPARAM)L"الصق رابط الفيديو هنا (YouTube …)");
+                     (LPARAM)L"الصق رابط فيديو، أو رابط مجلد Google Drive");
 
-        // WS_EX_LAYOUTRTL mirrors the control's own content: the Arabic
-        // labels hug the right edge and the drop arrow moves to the left.
-        g_hQuality = CreateWindowExW(WS_EX_LAYOUTRTL, L"COMBOBOX", L"",
-            CBS_DROPDOWNLIST | WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL,
-            0, 0, S(100), S(260), hwnd, (HMENU)(INT_PTR)IDC_QUALITY, g_hInst, nullptr);
-        ComboBox_AddString(g_hQuality, L"الصق الرابط للبدء");
-        ComboBox_SetCurSel(g_hQuality, 0);
+        // Flat self-drawn drop-down: a wide ▼ arrow on the left (RTL) and the
+        // current row on the right, so it never looks like a dead text box.
+        ytdlp_gui::picker::registerClass(g_hInst);
+        g_hPicker = ytdlp_gui::picker::create(hwnd, IDC_QUALITY);
+        ytdlp_gui::picker::setPlaceholder(g_hPicker, L"الصق الرابط للبدء");
 
         auto makeOwnerButton = [&](int id, const wchar_t* text) {
             HWND h = CreateWindowExW(0, L"BUTTON", text,
@@ -862,6 +949,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         g_statusKind = 0;
         layoutChildren(hwnd);
         refreshControls(hwnd);
+
+        logLineW(L"[drive] folders are read straight from the public page — "
+                 L"no API key, no sign-in");
 
         if (!g_ytdlp.empty())  logLineW(L"[info] yt-dlp: " + g_ytdlp);
         else                   logLineW(L"[warn] yt-dlp not found — press «الأدوات» to install it");
@@ -952,18 +1042,62 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
     case ytdlp_gui::WM_APP_PROGRESS: {
         auto* p = reinterpret_cast<ytdlp_gui::ProgressInfo*>(wParam);
-        const int pct = (int)(p->percent + 0.5);
-        std::wstring s = std::to_wstring(pct) + L"٪";
+        const bool unknown = p->percent < 0;
+        const int pct = unknown ? -1 : (int)(p->percent + 0.5);
+        std::wstring s = unknown ? L"جارٍ التنزيل…" : std::to_wstring(pct) + L"٪";
         if (p->totalSize > 0)
             s += L"  •  " + utf8ToWide(ytdlp_gui::humanSize((double)p->downloaded)) +
                  L" / " + utf8ToWide(ytdlp_gui::humanSize((double)p->totalSize));
+        else if (p->downloaded > 0)
+            s += L"  •  " + utf8ToWide(ytdlp_gui::humanSize((double)p->downloaded));
         if (p->speedBps > 0)
             s += L"  •  " + utf8ToWide(ytdlp_gui::humanSize(p->speedBps)) + L"/ث";
         if (p->etaSec > 0)
             s += L"  •  المتبقي " + utf8ToWide(ytdlp_gui::humanTime(p->etaSec));
-        setStatus(hwnd, s);
-        setProgress(hwnd, pct, false);
+        setStatus(hwnd, s, 1);
+        setProgress(hwnd, pct, unknown);
         delete p;
+        return 0;
+    }
+
+    case ytdlp_gui::WM_APP_DRIVE: {
+        std::unique_ptr<ytdlp_gui::DriveFetchResult> r(
+            reinterpret_cast<ytdlp_gui::DriveFetchResult*>(wParam));
+        setProgress(hwnd, 0, false);
+        if (!r->error.empty() || r->httpStatus != 0) {
+            g_phase = Phase::NeedFetch;
+            refreshControls(hwnd);
+            std::wstring why;
+            switch (r->httpStatus) {
+                case 403: why = L"Google رفض فتح المجلد. تأكد أن المشاركة هي "
+                                L"«أي شخص لديه الرابط» (Anyone with the link)."; break;
+                case 404: why = L"المجلد/الملف غير موجود — تأكد من الرابط."; break;
+                default:  why = r->error.empty() ? L"خطأ غير معروف في الشبكة." : r->error; break;
+            }
+            logLineW(L"[drive] error: " + r->error + L" (http " +
+                     std::to_wstring(r->httpStatus) + L")");
+            setStatus(hwnd, L"تعذّر قراءة Drive — راجع السجل", 3);
+            MessageBoxW(hwnd, (L"تعذّر قراءة Google Drive.\n\n" + why).c_str(),
+                        L"Google Drive", MB_ICONERROR | MB_OK | MB_RTLREADING);
+            return 0;
+        }
+
+        fillDriveCombo(*r);
+        if (g_comboUrls.empty()) {
+            g_phase = Phase::NeedFetch;
+            refreshControls(hwnd);
+            setStatus(hwnd, L"لا توجد فيديوهات في هذا المجلد", 0);
+            logLineW(L"[drive] no videos found (is the folder shared with anyone who has the link?)");
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        }
+        g_phase = Phase::Ready;
+        g_videoTitle = L"Google Drive — " +
+                       std::to_wstring(g_comboUrls.size()) + L" فيديو";
+        refreshControls(hwnd);
+        setStatus(hwnd, L"اختر الفيديو ثم اضغط «تنزيل»", 1);
+        logLineW(L"[drive] found " + std::to_wstring(g_comboUrls.size()) + L" video(s)");
+        InvalidateRect(hwnd, &L.cardUrl, FALSE);
         return 0;
     }
 
@@ -1258,7 +1392,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         // Enter starts the current action from any of the main inputs.
         if (msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN &&
-            (msg.hwnd == g_hQuality || msg.hwnd == g_hDir)) {
+            (msg.hwnd == g_hPicker || msg.hwnd == g_hDir)) {
             PostMessageW(hwnd, WM_COMMAND, MAKEWPARAM(IDC_PRIMARY, BN_CLICKED), 0);
             continue;
         }

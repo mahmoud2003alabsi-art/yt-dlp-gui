@@ -12,6 +12,7 @@
 #include <string>
 #include <thread>
 
+#include "drive.h"
 #include "messages.h"
 #include "parser.h"
 
@@ -43,6 +44,15 @@ public:
     bool fetchFormats(const std::wstring& url, const std::wstring& ytdlpPath,
                       HWND hwnd);
 
+    // Lists a link-shared Google Drive folder (or reads one Drive file).
+    // No credentials: the public page is parsed. Posts WM_APP_DRIVE with a
+    // DriveFetchResult*.
+    bool fetchDrive(const DriveRef& ref, HWND hwnd);
+
+    // Streams a direct URL (e.g. a Drive media link) straight to disk.
+    bool startUrlDownload(const std::wstring& url, const std::wstring& destPath,
+                          HWND hwnd);
+
     // Requests cancellation (kills the whole yt-dlp process tree) and
     // joins the worker thread.
     void stop();
@@ -57,6 +67,8 @@ public:
 private:
     void run(DownloadOptions opts, HWND hwnd);
     void runFetch(std::wstring url, std::wstring ytdlpPath, HWND hwnd);
+    void runFetchDrive(std::string id, bool folder, HWND hwnd);
+    void runUrl(std::wstring url, std::wstring destPath, HWND hwnd);
     // Joins the previous worker; a finished thread object is still
     // "joinable", and assigning to it would call std::terminate().
     void joinWorker();

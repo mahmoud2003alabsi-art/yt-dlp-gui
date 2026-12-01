@@ -43,6 +43,7 @@
 - **اختيار مجلد الحفظ** (الافتراضي: `Videos\yt-dlp-gui`).
 - **سجل تحميلات** بطابع زمني يعرض مخرجات yt-dlp لحظة بلحظة (بما فيها تحذيرات stderr).
 - **زر إلغاء** يقتل شجرة عملية yt-dlp بالكامل (مع ffmpeg التابعة) فورًا.
+- **Google Drive بلا أي مفتاح**: تصفّح مجلدًا مشتركًا برابط، واختر الفيديو من قائمة منسدلة تعرض الاسم والجودة والحجم.
 - **يدير أدواته بنفسه**: ينزّل/يحدّث yt-dlp و ffmpeg داخل مجلد البرنامج بضغطة زر أو عند أول تشغيل — بدون PATH ولا تثبيت.
 - **كشف تلقائي** لـ yt-dlp و ffmpeg: بجانب البرنامج ← مجلد الأدوات ← `PATH`.
 - **GitHub Actions** تبني الـ EXE تلقائيًا مع كل دفعة (push) — حمّل artifact من صفحة Actions.
@@ -83,19 +84,23 @@
 > بدون خيار «تشغيل على أي حال»؛ في هذه الحالة الحل الوحيد هو التوقيع أو إيقاف هذه الميزة
 > من إعدادات ويندوز.
 
-### 1) الحزمة الجاهزة (الأسهل، وبدون إنترنت للتنزيل)
+### 1) ملف البرنامج وحده — **الافتراضي، ٤٤٦ ك.ب فقط**
 
-من صفحة **Actions** ← آخر تشغيل ناجح ← نزّل الأثر `yt-dlp-gui-portable`، ثم:
+1. من صفحة **Actions** ← آخر تشغيل ناجح على `main` ← نزّل الأثر `yt-dlp-gui-windows`.
+2. شغّل `yt-dlp-gui.exe`: في أول تشغيل يسألك «هل تريد تنزيل الأدوات تلقائيًا؟» اضغط **نعم**،
+   فينزّل `yt-dlp.exe` و`ffmpeg.exe` إلى `%LOCALAPPDATA%\yt-dlp-gui\bin` مع شريط تقدّم.
+3. بعدها لا تحتاج أي شيء: البرنامج يستخدم أدواته الخاصة تلقائيًا، ويمكنك تحديثها من زر «الأدوات».
 
-1. فكّ ضغط الملف في أي مجلد.
-2. شغّل `yt-dlp-gui.exe` — كل شيء موجود بجانبه (`yt-dlp.exe` و `ffmpeg.exe`).
-3. الصق الرابط، اضغط «جلب الجودات»، اختر الجودة، ثم «تنزيل».
+> التنزيل الأول للأدوات ≈ ٢٢٠ م.ب (مرة واحدة فقط). حجم البرنامج نفسه **أقل من نصف ميجابايت**.
 
-### 2) ملف البرنامج وحده (يجهّز نفسه)
+### 2) الحزمة الكاملة بدون إنترنت — عند الطلب، ≈ ٩٠ م.ب
 
-1. شغّل `yt-dlp-gui.exe` (من الأثر `yt-dlp-gui-windows`).
-2. في أول تشغيل يسألك: «هل تريد تنزيل الأدوات تلقائيًا؟» اضغط **نعم** — ينزّل `yt-dlp.exe` و `ffmpeg.exe` ويحفظهما في `%LOCALAPPDATA%\yt-dlp-gui\bin`.
-3. بعدها لا تحتاج أي شيء: البرنامج يستخدم أدواته الخاصة تلقائيًا.
+الحزمة الضخمة **لا تُبنى تلقائيًا** حتى لا تثقل صفحة Actions: معظم حجمها هو `ffmpeg.exe`
+(≈ ٨٥ م.ب) و`yt-dlp.exe` (≈ ١٧ م.ب)، أما البرنامج فـ ٤٤٦ ك.ب. لبنائها عند الحاجة:
+
+1. تبويب **Actions** ← **Build Windows EXE** ← زر **Run workflow**.
+2. ✔ ضع علامة على خيار **«Also build the offline bundle»** ثم شغّل.
+3. نزّل الأثر `yt-dlp-gui-portable`، فكّ ضغطه، وشغّل `yt-dlp-gui.exe` — كل شيء بجانبه ويعمل بلا إنترنت.
 
 ### ترتيب البحث عن الأدوات
 
@@ -105,6 +110,29 @@
 
 - إن كانت الأدوات ناقصة: ينزّلها.
 - إن كانت موجودة: يحدّثها (مفيد جدًا إذا توقّف التنزيل لأن المواقع تغيّرت).
+
+## Google Drive — تصفّح المجلد ونزّل ما تختاره (بلا مفتاح API)
+
+لا مفتاح، ولا تسجيل دخول، ولا مشروع Google Cloud. البرنامج يقرأ **نفس الصفحة العامة**
+التي يفتحها المتصفح عندما تفتح رابط المجلد، ثم يستخرج منها أسماء الفيديوهات وأحجامها.
+
+1. شارك المجلد في Drive بخيار **«أي شخص لديه الرابط»** (Viewer يكفي).
+2. الصق رابط المجلد في البرنامج واضغط **«جلب الجودات»**.
+3. تظهر **قائمة منسدلة بسهم ▼** فيها كل فيديو في المجلد، وكل سطر يعرض:
+   `الاسم — الجودة • الحجم`
+   مثال: `محاضرة 1.mp4 — 1080p • 1.2 GB`، وإن لم يذكر الاسم جودة معيّنة يُكتب
+   `الجودة الأصلية` (أي أن الملف يُنزَّل كما رفعه صاحبه، دون إعادة ترميز).
+4. اختر الفيديو واضغط **«تنزيل»** — يُنزَّل مباشرة من Drive مع شريط تقدّم وإلغاء.
+
+**ملاحظات صريحة:**
+- تعرض Google للزائر غير المسجّل الاسم والحجم، ولا تعرض دقّة الفيديو نفسها (1080p/720p)؛
+  لذلك تُستخرج الجودة من اسم الملف إن كانت مكتوبة فيه، وإلا تُكتب «الجودة الأصلية».
+- يظهر ما يعرضه Drive للزائر: الملفات من نوع فيديو. مستندات Google (Docs/Sheets) لا تُعرض.
+- مجلد بحسابك **غير** مشترك برابط لا يمكن قراءته بدون تسجيل دخول، وهذا خارج نطاق البرنامج.
+- المجلدات الكبيرة جدًا: يُدمج ما تعرضه الصفحة الرئيسية (أول دفعة مع الأحجام) مع صفحة
+  `embeddedfolderview` (كل الملفات بالأسماء) لتعطي أطول قائمة ممكنة.
+- إن أعاد Google صفحة تحذير بدل ملف الفيديو، يحذف البرنامج الملف الناتج وينبّهك بدل أن
+  يحفظ صفحة HTML باسم فيديو.
 
 ## البناء من المصدر
 
@@ -136,9 +164,10 @@ windres -I resources resources/app.rc -O coff -o app.res
 
 # 2) البرنامج
 x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
-    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp src/theme.cpp app.res \
+    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp src/theme.cpp \
+    src/drive.cpp src/http.cpp app.res \
     -o yt-dlp-gui.exe \
-    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon
+    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon -lwinhttp
 ```
 
 > ملف `resources/app.rc` يُدمج تلقائيًا عند البناء عبر CMake أو عبر GitHub Actions.
@@ -147,7 +176,9 @@ x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
 
 ```bash
 g++ -std=c++17 -o test_parser tests/test_parser.cpp src/parser.cpp && ./test_parser
-# ALL TESTS PASSED
+# on Windows add: -lole32 -luuid
+g++ -std=c++17 -o test_drive  tests/test_drive.cpp  src/drive.cpp  && ./test_drive
+# ALL TESTS PASSED / ALL DRIVE TESTS PASSED
 ```
 
 ## بنية المشروع
@@ -161,6 +192,10 @@ yt-dlp-gui/
 │   ├── proc.h           # مساعدات تشغيل العمليات والتقاط المخرجات
 │   ├── messages.h       # رسائل الخيوط إلى الواجهة (WM_APP_*)
 │   ├── theme.h/.cpp     # لوحة الألوان والخطوط ورسوم الأزرار والبطاقات
+│   ├── drive.h/.cpp     # روابط Google Drive + قراءة صفحة المجلد العامة
+│   ├── picker.h/.cpp    # القائمة المنسدلة المرسومة يدويًا (مع سهم ▼)
+│   ├── http.h/.cpp      # WinHTTP: جلب JSON وتنزيل مباشر مع تقدّم
+│   ├── json.h           # قارئ JSON صغير مشترك
 │   └── main.cpp         # واجهة Win32 الرسومية
 ├── tests/
 │   └── test_parser.cpp  # اختبارات وحدة للمحلل
@@ -239,6 +274,7 @@ DPI, so text stays crisp at 100 %, 125 %, 150 % and 200 %.
 - **Output folder picker** (default: `Videos\yt-dlp-gui`).
 - **Timestamped download log** streaming yt-dlp output, stderr warnings included.
 - **Cancel button** that kills the whole yt-dlp process tree immediately.
+- **Google Drive, no key needed**: browse a link-shared folder and pick a video from a drop-down that shows the name, quality and size.
 - **Self-managing tools**: downloads/updates yt-dlp and ffmpeg into its own folder on demand — no `PATH`, no installers.
 - **Automatic detection** order: app folder → app tool folder → `PATH`.
 
@@ -278,21 +314,26 @@ DPI, so text stays crisp at 100 %, 125 %, 150 % and 200 %.
 > apps outright with no "Run anyway" button. The only fixes there are signing the binary or
 > turning that feature off in Windows settings.
 
-### 1) Ready-made package (easiest, works offline)
+### 1) The bare EXE — **default, 446 KB**
 
-From the **Actions** tab, open the last green run and download the
-`yt-dlp-gui-portable` artifact, then:
+1. **Actions** tab → last green run on `main` → download the `yt-dlp-gui-windows` artifact.
+2. Run `yt-dlp-gui.exe`; on first start it asks "download the tools automatically?" —
+   press **Yes** and it fetches `yt-dlp.exe` + `ffmpeg.exe` into
+   `%LOCALAPPDATA%\yt-dlp-gui\bin`, with progress in the window.
+3. That's it: the app always prefers its own copies and «الأدوات» updates them.
 
-1. Unzip it anywhere.
-2. Run `yt-dlp-gui.exe` — `yt-dlp.exe` and `ffmpeg.exe` are already beside it.
-3. Paste a URL, press **Fetch qualities**, pick one, press **Download**.
+> The one-time tool download is ≈ 220 MB. The application itself is under half a megabyte.
 
-### 2) The bare EXE (sets itself up)
+### 2) Offline bundle — on request, ≈ 90 MB
 
-1. Run `yt-dlp-gui.exe` (artifact `yt-dlp-gui-windows`).
-2. On first start it asks "download the tools automatically?" — press **Yes**;
-   `yt-dlp.exe` and `ffmpeg.exe` land in `%LOCALAPPDATA%\yt-dlp-gui\bin`.
-3. That's it: the app always prefers its own copies.
+The big bundle is **not built automatically** so the Actions page stays light: almost all of
+its size is `ffmpeg.exe` (≈ 85 MB) plus `yt-dlp.exe` (≈ 17 MB); the app is 446 KB.
+To produce it:
+
+1. **Actions** → **Build Windows EXE** → **Run workflow**.
+2. Tick **"Also build the offline bundle"** and run.
+3. Download `yt-dlp-gui-portable`, unzip, run `yt-dlp-gui.exe` — everything is beside it and
+   works without internet.
 
 ### Tool lookup order
 
@@ -303,6 +344,25 @@ logged at startup.
 
 - Missing tools → it downloads them.
 - Tools present → it updates them (handy whenever a site change breaks downloads).
+
+## Google Drive — browse a folder and download what you pick (no API key)
+
+No key, no sign-in, no Google Cloud project. The app reads **the same public page a
+browser shows** for a shared folder link and takes the names and sizes from it.
+
+1. Share the folder in Drive as **"Anyone with the link"** (Viewer is enough).
+2. Paste the folder link and press the fetch button.
+3. A **drop-down with a wide ▼ arrow** lists every video in the folder, one row each:
+   `name — quality • size`, e.g. `lecture 1.mp4 — 1080p • 1.2 GB`. When the name does not
+   carry a resolution the row says `original quality` (the file is downloaded exactly as
+   it was uploaded, no re-encoding).
+4. Pick one and press **Download** — it streams straight from Drive with progress and cancel.
+
+**Honest limits:** Google shows a signed-out visitor the name and size, but not the video
+resolution, so the quality column is read from the file name when it is there. Only video
+files are listed; a folder that is not link-shared needs a sign-in and is out of scope.
+Very large folders are assembled from two public pages (the folder page, which carries
+sizes, plus `embeddedfolderview`, which carries names only).
 
 ## Building from Source
 
@@ -334,9 +394,10 @@ windres -I resources resources/app.rc -O coff -o app.res
 
 # 2) The app
 x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
-    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp src/theme.cpp app.res \
+    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp src/theme.cpp \
+    src/drive.cpp src/http.cpp app.res \
     -o yt-dlp-gui.exe \
-    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon
+    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon -lwinhttp
 ```
 
 > `resources/app.rc` is compiled automatically by CMake and by the GitHub Actions build.
@@ -345,7 +406,9 @@ x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
 
 ```bash
 g++ -std=c++17 -o test_parser tests/test_parser.cpp src/parser.cpp && ./test_parser
-# ALL TESTS PASSED
+# on Windows add: -lole32 -luuid
+g++ -std=c++17 -o test_drive  tests/test_drive.cpp  src/drive.cpp  && ./test_drive
+# ALL TESTS PASSED / ALL DRIVE TESTS PASSED
 ```
 
 ## Project Layout
@@ -359,6 +422,10 @@ yt-dlp-gui/
 │   ├── proc.h            # child-process helpers (pipes, quoting, kill)
 │   ├── messages.h        # worker -> GUI messages (WM_APP_*)
 │   ├── theme.h/.cpp      # palette, fonts, button/card painting
+│   ├── drive.h/.cpp      # Google Drive links + public folder-page decoding
+│   ├── picker.h/.cpp     # the self-drawn drop-down (visible ▼ arrow)
+│   ├── http.h/.cpp       # WinHTTP: JSON fetch + streamed download with progress
+│   ├── json.h            # shared minimal JSON reader
 │   └── main.cpp          # Win32 GUI
 ├── tests/
 │   └── test_parser.cpp   # parser unit tests

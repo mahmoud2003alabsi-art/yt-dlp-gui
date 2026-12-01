@@ -200,7 +200,7 @@ bool installFfmpeg(HWND hwnd) {
     removeTree(tempDir);
     if (!ensureDir(tempDir)) return false;
 
-    proc::postLog(hwnd, "[setup] downloading ffmpeg (about 120 MB, please wait) ...");
+    proc::postLog(hwnd, "[setup] downloading ffmpeg (about 200 MB archive, once) ...");
     if (!download(kFfmpegZipUrl, zipPath, 20 * 1024 * 1024)) {
         proc::postLog(hwnd, "[error] ffmpeg download failed");
         removeTree(tempDir);
