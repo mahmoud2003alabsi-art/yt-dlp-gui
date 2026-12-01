@@ -402,7 +402,7 @@ void Downloader::runFetchDrive(std::string id, bool folder, std::wstring apiKey,
         return;
     }
     postOwned(hwnd, WM_APP_DRIVE, result);
-    running_ = false;
+    running_ = false;  // NOSONAR(cpp:S3584): the payload was handed to the window procedure on line 404
 }
 
 bool Downloader::startUrlDownload(const std::wstring& url, const std::wstring& destPath,
@@ -425,7 +425,7 @@ void Downloader::runUrl(std::wstring url, std::wstring destPath, HWND hwnd) {
         p->percent = total > 0 ? (static_cast<double>(got) * 100.0 / static_cast<double>(total))
                                : -1.0;   // -1 = length unknown
         postOwned(hwnd, WM_APP_PROGRESS, p);
-    };
+    };  // NOSONAR(cpp:S3584): postOwned hands the payload to the window procedure
 
     const http::DownloadResult r =
         http::downloadToFile(url, destPath, progress, cancelRequested_);
