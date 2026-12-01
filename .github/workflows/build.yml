@@ -51,6 +51,34 @@ jobs:
             -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon
           ls -la build/yt-dlp-gui.exe
 
+      # ---- optional code signing -----------------------------------------
+      # "Windows protected your PC" (SmartScreen) is Windows reacting to an
+      # unsigned EXE. Give the repository the secrets WINDOWS_CERT_PFX_BASE64
+      # (a base64-encoded .pfx) and WINDOWS_CERT_PASSWORD and this step signs
+      # the build, so the warning disappears for everyone. Without the secrets
+      # it prints a note and succeeds, so the pipeline is unaffected.
+      - name: Sign the EXE (optional)
+        shell: msys2 {0}
+        env:
+          CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if [ -z "$CERT_PFX_BASE64" ]; then
+            echo "no code-signing certificate configured - skipping"
+            exit 0
+          fi
+          printf '%s' "$CERT_PFX_BASE64" | base64 -d > cert.pfx
+          # signtool ships with the Windows SDK that is already on the runner.
+          SIGNTOOL="$(powershell -NoProfile -Command "(Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like '*x64*' } | Select-Object -First 1).FullName" | tr -d '\r')"
+          if [ -z "$SIGNTOOL" ] || [ ! -f "$SIGNTOOL" ]; then
+            echo "signtool.exe was not found on this runner"
+            exit 1
+          fi
+          "$SIGNTOOL" sign /f cert.pfx /p "$CERT_PASSWORD" /fd sha256 \
+            /tr http://timestamp.digicert.com /td sha256 build/yt-dlp-gui.exe
+          rm -f cert.pfx
+          echo "EXE signed"
+
       - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:

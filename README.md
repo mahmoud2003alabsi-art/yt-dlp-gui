@@ -57,6 +57,32 @@
 
 ## التشغيل — طريقتان، كلتاهما بدون أي إعداد
 
+> ### ⚠ ظهرت شاشة زرقاء: «Windows protected your PC» والناشر غير معروف؟
+>
+> هذه شاشة **SmartScreen** من ويندوز نفسه، وليست رسالة من البرنامج: تظهر لأي ملف
+> `exe` **غير موقّع رقميًا** حُمّل من الإنترنت. البرنامج سليم ولم يتغيّر شيء فيه — لكن
+> ويندوز لا يعرف «الناشر» لأنه لا توجد شهادة توقيع (شراؤها يتم بهوية الشركة).
+>
+> **الحل الأسهل — خطوة واحدة تمنع ظهورها تمامًا:**
+>
+> 1. **قبل** فكّ الضغط: زر الفأرة الأيمن على `yt-dlp-gui-portable.zip` ← **خصائص / Properties**.
+> 2. أسفل تبويب «عام» ضع علامة على **«إلغاء الحجب» / «Unblock»** ← **موافق / OK**.
+> 3. الآن فكّ الضغط وشغّل `yt-dlp-gui.exe` — لن تظهر الشاشة الزرقاء إطلاقًا.
+>
+> (وللنسخة المفردة: نفس الشيء على `yt-dlp-gui.exe` مباشرة: يمين ← خصائص ← إلغاء الحجب ← موافق.)
+>
+> **وإن ظهرت مرة:** اضغط **More info / مزيد من المعلومات** ثم **Run anyway / تشغيل على أي حال**،
+> ويتذكّر ويندوز القرار لهذا الملف ولن يعيد السؤال.
+>
+> **الحل الجذري (لمن يوزّع البرنامج):** توقيع الـ EXE بشهادة Code Signing. أضفت خطوة توقيع
+> اختيارية في `.github/workflows/build.yml` تعمل تلقائيًا إذا وضعت السرّين
+> `WINDOWS_CERT_PFX_BASE64` و`WINDOWS_CERT_PASSWORD` في إعدادات المستودع، وتُتجاهل بصمت
+> إن لم يوجدا.
+>
+> ملاحظة: بعض أجهزة Windows 11 الحديثة تُشغّل **Smart App Control** فيمنع البرامج غير الموقّعة
+> بدون خيار «تشغيل على أي حال»؛ في هذه الحالة الحل الوحيد هو التوقيع أو إيقاف هذه الميزة
+> من إعدادات ويندوز.
+
 ### 1) الحزمة الجاهزة (الأسهل، وبدون إنترنت للتنزيل)
 
 من صفحة **Actions** ← آخر تشغيل ناجح ← نزّل الأثر `yt-dlp-gui-portable`، ثم:
@@ -225,6 +251,32 @@ DPI, so text stays crisp at 100 %, 125 %, 150 % and 200 %.
 | [ffmpeg](https://github.com/BtbN/FFmpeg-Builds/releases) | **Installed automatically** (merging + MP3) |
 
 ## Run it — two ways, both zero-setup
+
+> ### ⚠ Blue screen saying "Windows protected your PC" / Unknown publisher?
+>
+> That is **SmartScreen**, a Windows feature — not a message from this app. It appears
+> for any **unsigned** `exe` downloaded from the internet, because Windows cannot name a
+> publisher without a code-signing certificate.
+>
+> **One-step fix that removes it for good:**
+>
+> 1. **Before** unzipping, right-click `yt-dlp-gui-portable.zip` → **Properties**.
+> 2. At the bottom of the *General* tab tick **Unblock** → **OK**.
+> 3. Unzip and run `yt-dlp-gui.exe` — the blue screen will not appear at all.
+>
+> (Single EXE: do the same on `yt-dlp-gui.exe` itself.)
+>
+> **If it already appeared:** *More info* → *Run anyway*; Windows remembers that choice
+> for the file.
+>
+> **Real fix for distributors:** sign the EXE. `.github/workflows/build.yml` contains an
+> optional signing step that activates when the repository secrets
+> `WINDOWS_CERT_PFX_BASE64` and `WINDOWS_CERT_PASSWORD` exist, and is skipped silently
+> when they don't.
+>
+> Note: some fresh Windows 11 installs enable **Smart App Control**, which blocks unsigned
+> apps outright with no "Run anyway" button. The only fixes there are signing the binary or
+> turning that feature off in Windows settings.
 
 ### 1) Ready-made package (easiest, works offline)
 
