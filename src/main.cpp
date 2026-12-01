@@ -419,7 +419,7 @@ static void layoutChildren(HWND hwnd) {
     setRect(L.capQuality, ix, cy, ix + iw, cy + capH);
     cy += capH + S(6);
 
-    const int primaryW = S(152), cancelW = S(92);
+    const int primaryW = S(164), cancelW = S(96);
     setRect(L.primary, ix, cy, ix + primaryW, cy + rowH);
     setRect(L.cancel, L.primary.right + S(8), cy, L.primary.right + S(8) + cancelW, cy + rowH);
     const int comboX = L.cancel.right + gap;

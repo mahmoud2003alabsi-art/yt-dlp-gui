@@ -23,6 +23,12 @@
 وشريط تقدم رفيع ينمو من اليمين، وسطر حالة يتلوّن حسب النتيجة (أخضر عند النجاح، أحمر عند الخطأ).
 كل المقاسات تُحسب من DPI الشاشة (96 / 120 / 144 / 192) فتبقى النصوص حادّة ومرتّبة.
 
+<p align="center">
+  <img src="docs/ui-preview.png" alt="واجهة البرنامج" width="820">
+  <br>
+  <sub>معاينة التصميم بمقاساته الحقيقية (٨٢٠×٧٢٠) — أزرار مرسومة يدويًا وشريط تقدم ينمو من اليمين</sub>
+</p>
+
 ## المزايا
 
 - **جلب الجودات المتاحة فعليًا** من الفيديو نفسه (وليس قائمة ثابتة) مع عنوان الفيديو.
@@ -186,6 +192,12 @@ icon, white rounded cards with a soft contact shadow, fully custom-drawn buttons
 (hover tint, focus ring), a slim right-to-left progress bar, and a status line that
 turns green on success and red on failure. Every metric is derived from the monitor
 DPI, so text stays crisp at 100 %, 125 %, 150 % and 200 %.
+
+<p align="center">
+  <img src="docs/ui-preview.png" alt="App window" width="820">
+  <br>
+  <sub>Layout preview at its real metrics (820×720) — hand-drawn buttons, right-to-left progress bar</sub>
+</p>
 
 ## Features
 
