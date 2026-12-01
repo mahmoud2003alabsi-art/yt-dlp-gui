@@ -43,6 +43,7 @@
 - **اختيار مجلد الحفظ** (الافتراضي: `Videos\yt-dlp-gui`).
 - **سجل تحميلات** بطابع زمني يعرض مخرجات yt-dlp لحظة بلحظة (بما فيها تحذيرات stderr).
 - **زر إلغاء** يقتل شجرة عملية yt-dlp بالكامل (مع ffmpeg التابعة) فورًا.
+- **Google Drive**: تصفّح مجلدًا مشتركًا برابط واعرض فيديوهاته بجودتها وحجمها ومدة كل واحد، ثم نزّل ما تختاره.
 - **يدير أدواته بنفسه**: ينزّل/يحدّث yt-dlp و ffmpeg داخل مجلد البرنامج بضغطة زر أو عند أول تشغيل — بدون PATH ولا تثبيت.
 - **كشف تلقائي** لـ yt-dlp و ffmpeg: بجانب البرنامج ← مجلد الأدوات ← `PATH`.
 - **GitHub Actions** تبني الـ EXE تلقائيًا مع كل دفعة (push) — حمّل artifact من صفحة Actions.
@@ -110,6 +111,25 @@
 - إن كانت الأدوات ناقصة: ينزّلها.
 - إن كانت موجودة: يحدّثها (مفيد جدًا إذا توقّف التنزيل لأن المواقع تغيّرت).
 
+## Google Drive — تصفّح مجلد وشاهد فيديوهاته وجودتها
+
+يدعم البرنامج مجلدات Google Drive **المشتركة برابط** («أي شخص لديه الرابط»):
+
+1. **مرة واحدة — مفتاح API (دقيقتان):** جوجل لا تسمح لأي برنامج سطح مكتب بقراءة محتويات
+   مجلد بدون مفتاح. الصق رابط مجلد Drive، سيظهر لك شرح، اضغط «نعم» لتفتح صفحة Google Cloud،
+   ثم: **Enable** لـ Google Drive API ← **Credentials** ← **Create credentials** ← **API key**،
+   وانسخ المفتاح. ارجع إلى البرنامج، الصق المفتاح في حقل الرابط، واضغط **«جلب الجودات»** — يُحفظ
+   في جهازك فقط (`%LOCALAPPDATA%\yt-dlp-gui\drive.key`) ولا يُرسل لأي طرف غير Google.
+2. **بعدها:** الصق رابط المجلد ← تظهر قائمة **كل فيديوهات المجلد** في القائمة المنسدلة:
+   الاسم + الجودة (1080p / 4K…) + الحجم + المدة.
+3. اختر الفيديو واضغط **«تنزيل»** — يُنزَّل مباشرة من Drive مع شريط تقدّم وإلغاء.
+
+**ملاحظات:**
+- المجلد يجب أن يكون مشتركًا بخيار «أي شخص لديه الرابط» (Viewer يكفي).
+- يظهر الفيديو فقط؛ الملفات الأخرى (PDF/مستندات Google) لا تُعرض.
+- التنزيل واحد في كل مرة (نفس زر التنزيل الحالي)، والمجلد الخاص بحسابك يحتاج تسجيل دخول OAuth
+  غير مدعوم حاليًا.
+
 ## البناء من المصدر
 
 ### باستخدام MinGW-w64 (التجميع التقاطعي من لينكس)
@@ -140,9 +160,10 @@ windres -I resources resources/app.rc -O coff -o app.res
 
 # 2) البرنامج
 x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
-    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp src/theme.cpp app.res \
+    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp src/theme.cpp \
+    src/drive.cpp src/http.cpp app.res \
     -o yt-dlp-gui.exe \
-    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon
+    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon -lwinhttp
 ```
 
 > ملف `resources/app.rc` يُدمج تلقائيًا عند البناء عبر CMake أو عبر GitHub Actions.
@@ -151,7 +172,8 @@ x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
 
 ```bash
 g++ -std=c++17 -o test_parser tests/test_parser.cpp src/parser.cpp && ./test_parser
-# ALL TESTS PASSED
+g++ -std=c++17 -o test_drive  tests/test_drive.cpp  src/drive.cpp  && ./test_drive
+# ALL TESTS PASSED / ALL DRIVE TESTS PASSED
 ```
 
 ## بنية المشروع
@@ -165,6 +187,9 @@ yt-dlp-gui/
 │   ├── proc.h           # مساعدات تشغيل العمليات والتقاط المخرجات
 │   ├── messages.h       # رسائل الخيوط إلى الواجهة (WM_APP_*)
 │   ├── theme.h/.cpp     # لوحة الألوان والخطوط ورسوم الأزرار والبطاقات
+│   ├── drive.h/.cpp     # روابط Google Drive + بناء استعلامات API وتحليلها
+│   ├── http.h/.cpp      # WinHTTP: جلب JSON وتنزيل مباشر مع تقدّم
+│   ├── json.h           # قارئ JSON صغير مشترك
 │   └── main.cpp         # واجهة Win32 الرسومية
 ├── tests/
 │   └── test_parser.cpp  # اختبارات وحدة للمحلل
@@ -243,6 +268,7 @@ DPI, so text stays crisp at 100 %, 125 %, 150 % and 200 %.
 - **Output folder picker** (default: `Videos\yt-dlp-gui`).
 - **Timestamped download log** streaming yt-dlp output, stderr warnings included.
 - **Cancel button** that kills the whole yt-dlp process tree immediately.
+- **Google Drive**: browse a link-shared folder, see every video with its quality, size and duration, then download the one you pick.
 - **Self-managing tools**: downloads/updates yt-dlp and ffmpeg into its own folder on demand — no `PATH`, no installers.
 - **Automatic detection** order: app folder → app tool folder → `PATH`.
 
@@ -313,6 +339,22 @@ logged at startup.
 - Missing tools → it downloads them.
 - Tools present → it updates them (handy whenever a site change breaks downloads).
 
+## Google Drive — browse a folder, see each video's quality
+
+Link-shared folders ("anyone with the link") are supported:
+
+1. **One-time API key (2 minutes).** Google does not let a desktop app list a folder without
+   a credential. Paste a Drive folder link and the app explains it: press *Yes* to open
+   Google Cloud, **Enable** the Google Drive API, then **Credentials → Create credentials →
+   API key** and copy it. Paste that key into the link field and press the fetch button —
+   it is stored locally (`%LOCALAPPDATA%\yt-dlp-gui\drive.key`) and only ever sent to Google.
+2. **After that:** paste a folder link and the drop-down lists **every video in the folder**
+   with its name, quality (1080p / 4K…), size and duration.
+3. Pick one and press **Download** — it streams straight from Drive with progress and cancel.
+
+**Limits:** the folder must be shared as "anyone with the link"; only video files are listed;
+one download at a time; private folders would need OAuth sign-in, which is not implemented.
+
 ## Building from Source
 
 ### Cross-compile from Linux (MinGW-w64)
@@ -343,9 +385,10 @@ windres -I resources resources/app.rc -O coff -o app.res
 
 # 2) The app
 x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
-    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp src/theme.cpp app.res \
+    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp src/theme.cpp \
+    src/drive.cpp src/http.cpp app.res \
     -o yt-dlp-gui.exe \
-    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon
+    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon -lwinhttp
 ```
 
 > `resources/app.rc` is compiled automatically by CMake and by the GitHub Actions build.
@@ -354,7 +397,8 @@ x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
 
 ```bash
 g++ -std=c++17 -o test_parser tests/test_parser.cpp src/parser.cpp && ./test_parser
-# ALL TESTS PASSED
+g++ -std=c++17 -o test_drive  tests/test_drive.cpp  src/drive.cpp  && ./test_drive
+# ALL TESTS PASSED / ALL DRIVE TESTS PASSED
 ```
 
 ## Project Layout
@@ -368,6 +412,9 @@ yt-dlp-gui/
 │   ├── proc.h            # child-process helpers (pipes, quoting, kill)
 │   ├── messages.h        # worker -> GUI messages (WM_APP_*)
 │   ├── theme.h/.cpp      # palette, fonts, button/card painting
+│   ├── drive.h/.cpp      # Google Drive links, API queries and JSON decoding
+│   ├── http.h/.cpp       # WinHTTP: JSON fetch + streamed download with progress
+│   ├── json.h            # shared minimal JSON reader
 │   └── main.cpp          # Win32 GUI
 ├── tests/
 │   └── test_parser.cpp   # parser unit tests

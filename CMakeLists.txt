@@ -24,6 +24,8 @@ if(WIN32)
         src/parser.cpp
         src/tools.cpp
         src/theme.cpp
+        src/drive.cpp
+        src/http.cpp
         resources/app.rc
     )
     target_link_libraries(yt-dlp-gui PRIVATE
@@ -35,6 +37,7 @@ if(WIN32)
         ole32
         uuid
         urlmon
+        winhttp
     )
     if(MINGW)
         target_link_options(yt-dlp-gui PRIVATE -municode)
@@ -53,7 +56,10 @@ else()
   cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake")
 endif()
 
-# ---- unit tests (parser only, platform independent) -----------------
+# ---- unit tests (platform independent) ------------------------------
 enable_testing()
 add_executable(test_parser tests/test_parser.cpp src/parser.cpp)
 add_test(NAME parser COMMAND test_parser)
+
+add_executable(test_drive tests/test_drive.cpp src/drive.cpp)
+add_test(NAME drive COMMAND test_drive)

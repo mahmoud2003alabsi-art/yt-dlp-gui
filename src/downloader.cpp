@@ -14,6 +14,8 @@
 //    once instead of downloading the whole file.
 // ============================================================
 #include "downloader.h"
+
+#include "http.h"
 #include "proc.h"
 
 #include <string>
@@ -298,6 +300,137 @@ void Downloader::runFetch(std::wstring url, std::wstring ytdlpPath, HWND hwnd) {
     }
     if (!PostMessageW(hwnd, WM_APP_FORMATS, reinterpret_cast<WPARAM>(info), 0))
         delete info;
+    running_ = false;
+}
+
+// ---- Google Drive ------------------------------------------------------
+namespace {
+
+std::string narrowAscii(const std::wstring& w) {
+    std::string s;
+    s.reserve(w.size());
+    for (wchar_t c : w) s += (c < 128) ? static_cast<char>(c) : '?';
+    return s;
+}
+
+std::wstring widenAscii(const std::string& s) {
+    std::wstring w;
+    w.reserve(s.size());
+    for (char c : s) w += static_cast<wchar_t>(static_cast<unsigned char>(c));
+    return w;
+}
+
+// Post from a worker thread; the window procedure owns the payload.
+template <typename T>
+void postOwned(HWND hwnd, UINT msg, T* payload, LPARAM extra = 0) {
+    if (!PostMessageW(hwnd, msg, reinterpret_cast<WPARAM>(payload), extra))
+        delete payload;
+}
+
+} // namespace
+
+bool Downloader::fetchDrive(const DriveRef& ref, const std::wstring& apiKey, HWND hwnd) {
+    if (running_.load()) return false;
+    joinWorker();
+    if (running_.exchange(true)) return false;
+    cancelRequested_ = false;
+    const bool folder = ref.kind == DriveRef::Kind::Folder;
+    worker_ = std::thread([this, id = ref.id, folder, apiKey, hwnd]() {
+        runFetchDrive(id, folder, apiKey, hwnd);
+    });
+    return true;
+}
+
+void Downloader::runFetchDrive(std::string id, bool folder, std::wstring apiKey,
+                               HWND hwnd) {
+    const std::string key = narrowAscii(apiKey);
+    auto* result = new DriveFetchResult();
+
+    if (!folder) {
+        http::Response r = http::getText(widenAscii(driveFileUrl(id, key)));
+        if (!r.ok) {
+            result->error = r.error;
+        } else if (r.status != 200) {
+            result->httpStatus = r.status;
+            result->error = widenAscii(driveErrorMessage(r.body));
+        } else {
+            DriveFile f;
+            if (parseDriveFileJson(r.body, f)) result->files.push_back(f);
+            else result->error = L"تعذّرت قراءة بيانات الملف من Google";
+        }
+        postOwned(hwnd, WM_APP_DRIVE, result);
+        running_ = false;
+        return;
+    }
+
+    // Folder: walk pages until Google stops handing out nextPageToken.
+    std::string pageToken;
+    for (int page = 0; page < 20; ++page) {
+        if (cancelRequested_.load()) break;
+        std::string url = driveListUrl(id, key);
+        if (!pageToken.empty()) url += "&pageToken=" + pageToken;
+
+        http::Response r = http::getText(widenAscii(url));
+        if (!r.ok) {
+            result->error = r.error;
+            break;
+        }
+        if (r.status != 200) {
+            result->httpStatus = r.status;
+            result->error = widenAscii(driveErrorMessage(r.body));
+            break;
+        }
+        std::vector<DriveFile> files;
+        std::string next;
+        if (!parseDriveListJson(r.body, files, next)) {
+            result->error = L"تعذّرت قراءة قائمة المجلد من Google";
+            break;
+        }
+        for (auto& f : files) result->files.push_back(std::move(f));
+        if (next.empty()) break;
+        pageToken = next;
+    }
+
+    if (cancelRequested_.load()) {
+        delete result;
+        running_ = false;
+        return;
+    }
+    postOwned(hwnd, WM_APP_DRIVE, result);
+    running_ = false;
+}
+
+bool Downloader::startUrlDownload(const std::wstring& url, const std::wstring& destPath,
+                                  HWND hwnd) {
+    if (running_.load()) return false;
+    joinWorker();
+    if (running_.exchange(true)) return false;
+    cancelRequested_ = false;
+    worker_ = std::thread([this, url, destPath, hwnd]() {
+        runUrl(url, destPath, hwnd);
+    });
+    return true;
+}
+
+void Downloader::runUrl(std::wstring url, std::wstring destPath, HWND hwnd) {
+    auto progress = [hwnd](long long got, long long total) {
+        auto* p = new ProgressInfo{};
+        p->downloaded = got;
+        p->totalSize = total;
+        p->percent = total > 0 ? (static_cast<double>(got) * 100.0 / static_cast<double>(total))
+                               : -1.0;   // -1 = length unknown
+        postOwned(hwnd, WM_APP_PROGRESS, p);
+    };
+
+    const http::DownloadResult r =
+        http::downloadToFile(url, destPath, progress, cancelRequested_);
+
+    if (r.cancelled)      postDone(hwnd, ETA_CANCELLED, 0);
+    else if (r.ok)        postDone(hwnd, ETA_SUCCESS, 0);
+    else {
+        proc::postLog(hwnd, "[error] drive download failed: " + narrowAscii(r.error));
+        postDone(hwnd, ETA_FAILED, 1);
+    }
     running_ = false;
 }
 

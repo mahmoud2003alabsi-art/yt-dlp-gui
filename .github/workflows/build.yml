@@ -40,6 +40,8 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -o test_parser tests/test_parser.cpp src/parser.cpp
           ./test_parser
+          g++ -std=c++17 -Wall -Wextra -o test_drive tests/test_drive.cpp src/drive.cpp
+          ./test_drive
 
       - name: Build resources (manifest with visual styles + DPI awareness)
         shell: msys2 {0}
@@ -54,9 +56,10 @@ jobs:
           g++ -std=c++17 -O2 -Wall -Wextra -municode -mwindows \
             -static -static-libgcc -static-libstdc++ \
             src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp src/theme.cpp \
+            src/drive.cpp src/http.cpp \
             build/app.res \
             -o build/yt-dlp-gui.exe \
-            -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon
+            -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon -lwinhttp
           ls -la build/yt-dlp-gui.exe
 
       # ---- optional code signing -----------------------------------------
