@@ -401,7 +401,7 @@ void Downloader::runFetchDrive(std::string id, bool folder, std::wstring apiKey,
         return;
     }
     postOwned(hwnd, WM_APP_DRIVE, result);
-    running_ = false;  // NOSONAR(cpp:S3584): the payload was handed to the window procedure on line 404
+    running_ = false;  // NOSONAR(cpp:S3584): the payload was handed to the window procedure by postOwned above
 }
 
 bool Downloader::startUrlDownload(const std::wstring& url, const std::wstring& destPath,
