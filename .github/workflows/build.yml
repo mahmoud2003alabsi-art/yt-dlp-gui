@@ -6,6 +6,14 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    # The offline bundle is ~90 MB (ffmpeg alone is most of it), so it is
+    # built on request instead of on every push. The normal artifact — the
+    # 446 KB EXE that fetches its own tools — is always produced.
+    inputs:
+      portable:
+        description: "Also build the offline bundle (app + yt-dlp + ffmpeg, ~90 MB)"
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -88,6 +96,7 @@ jobs:
 
       # ---- everything in one folder: app + yt-dlp + ffmpeg ---------------
       - name: Assemble portable package
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.portable }}
         shell: msys2 {0}
         run: |
           mkdir -p release ffmpeg_tmp
@@ -109,10 +118,11 @@ jobs:
             test -f "release/$f" || { echo "missing release/$f"; exit 1; }
           done
           ls -la release
-          (cd release && zip -q -r ../yt-dlp-gui-portable.zip .)
+          (cd release && zip -q -9 -r ../yt-dlp-gui-portable.zip .)
           ls -la yt-dlp-gui-portable.zip
 
       - name: Upload portable package
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.portable }}
         uses: actions/upload-artifact@v4
         with:
           name: yt-dlp-gui-portable

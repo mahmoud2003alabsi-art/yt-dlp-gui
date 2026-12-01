@@ -83,19 +83,23 @@
 > بدون خيار «تشغيل على أي حال»؛ في هذه الحالة الحل الوحيد هو التوقيع أو إيقاف هذه الميزة
 > من إعدادات ويندوز.
 
-### 1) الحزمة الجاهزة (الأسهل، وبدون إنترنت للتنزيل)
+### 1) ملف البرنامج وحده — **الافتراضي، ٤٤٦ ك.ب فقط**
 
-من صفحة **Actions** ← آخر تشغيل ناجح ← نزّل الأثر `yt-dlp-gui-portable`، ثم:
+1. من صفحة **Actions** ← آخر تشغيل ناجح على `main` ← نزّل الأثر `yt-dlp-gui-windows`.
+2. شغّل `yt-dlp-gui.exe`: في أول تشغيل يسألك «هل تريد تنزيل الأدوات تلقائيًا؟» اضغط **نعم**،
+   فينزّل `yt-dlp.exe` و`ffmpeg.exe` إلى `%LOCALAPPDATA%\yt-dlp-gui\bin` مع شريط تقدّم.
+3. بعدها لا تحتاج أي شيء: البرنامج يستخدم أدواته الخاصة تلقائيًا، ويمكنك تحديثها من زر «الأدوات».
 
-1. فكّ ضغط الملف في أي مجلد.
-2. شغّل `yt-dlp-gui.exe` — كل شيء موجود بجانبه (`yt-dlp.exe` و `ffmpeg.exe`).
-3. الصق الرابط، اضغط «جلب الجودات»، اختر الجودة، ثم «تنزيل».
+> التنزيل الأول للأدوات ≈ ٢٢٠ م.ب (مرة واحدة فقط). حجم البرنامج نفسه **أقل من نصف ميجابايت**.
 
-### 2) ملف البرنامج وحده (يجهّز نفسه)
+### 2) الحزمة الكاملة بدون إنترنت — عند الطلب، ≈ ٩٠ م.ب
 
-1. شغّل `yt-dlp-gui.exe` (من الأثر `yt-dlp-gui-windows`).
-2. في أول تشغيل يسألك: «هل تريد تنزيل الأدوات تلقائيًا؟» اضغط **نعم** — ينزّل `yt-dlp.exe` و `ffmpeg.exe` ويحفظهما في `%LOCALAPPDATA%\yt-dlp-gui\bin`.
-3. بعدها لا تحتاج أي شيء: البرنامج يستخدم أدواته الخاصة تلقائيًا.
+الحزمة الضخمة **لا تُبنى تلقائيًا** حتى لا تثقل صفحة Actions: معظم حجمها هو `ffmpeg.exe`
+(≈ ٨٥ م.ب) و`yt-dlp.exe` (≈ ١٧ م.ب)، أما البرنامج فـ ٤٤٦ ك.ب. لبنائها عند الحاجة:
+
+1. تبويب **Actions** ← **Build Windows EXE** ← زر **Run workflow**.
+2. ✔ ضع علامة على خيار **«Also build the offline bundle»** ثم شغّل.
+3. نزّل الأثر `yt-dlp-gui-portable`، فكّ ضغطه، وشغّل `yt-dlp-gui.exe` — كل شيء بجانبه ويعمل بلا إنترنت.
 
 ### ترتيب البحث عن الأدوات
 
@@ -278,21 +282,26 @@ DPI, so text stays crisp at 100 %, 125 %, 150 % and 200 %.
 > apps outright with no "Run anyway" button. The only fixes there are signing the binary or
 > turning that feature off in Windows settings.
 
-### 1) Ready-made package (easiest, works offline)
+### 1) The bare EXE — **default, 446 KB**
 
-From the **Actions** tab, open the last green run and download the
-`yt-dlp-gui-portable` artifact, then:
+1. **Actions** tab → last green run on `main` → download the `yt-dlp-gui-windows` artifact.
+2. Run `yt-dlp-gui.exe`; on first start it asks "download the tools automatically?" —
+   press **Yes** and it fetches `yt-dlp.exe` + `ffmpeg.exe` into
+   `%LOCALAPPDATA%\yt-dlp-gui\bin`, with progress in the window.
+3. That's it: the app always prefers its own copies and «الأدوات» updates them.
 
-1. Unzip it anywhere.
-2. Run `yt-dlp-gui.exe` — `yt-dlp.exe` and `ffmpeg.exe` are already beside it.
-3. Paste a URL, press **Fetch qualities**, pick one, press **Download**.
+> The one-time tool download is ≈ 220 MB. The application itself is under half a megabyte.
 
-### 2) The bare EXE (sets itself up)
+### 2) Offline bundle — on request, ≈ 90 MB
 
-1. Run `yt-dlp-gui.exe` (artifact `yt-dlp-gui-windows`).
-2. On first start it asks "download the tools automatically?" — press **Yes**;
-   `yt-dlp.exe` and `ffmpeg.exe` land in `%LOCALAPPDATA%\yt-dlp-gui\bin`.
-3. That's it: the app always prefers its own copies.
+The big bundle is **not built automatically** so the Actions page stays light: almost all of
+its size is `ffmpeg.exe` (≈ 85 MB) plus `yt-dlp.exe` (≈ 17 MB); the app is 446 KB.
+To produce it:
+
+1. **Actions** → **Build Windows EXE** → **Run workflow**.
+2. Tick **"Also build the offline bundle"** and run.
+3. Download `yt-dlp-gui-portable`, unzip, run `yt-dlp-gui.exe` — everything is beside it and
+   works without internet.
 
 ### Tool lookup order
 
