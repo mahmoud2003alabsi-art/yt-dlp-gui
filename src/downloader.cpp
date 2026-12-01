@@ -358,7 +358,7 @@ void Downloader::runFetchDrive(std::string id, bool folder, std::wstring apiKey,
             if (parseDriveFileJson(r.body, f)) result->files.push_back(f);
             else result->error = L"تعذّرت قراءة بيانات الملف من Google";
         }
-        postOwned(hwnd, WM_APP_DRIVE, result);
+        postOwned(hwnd, WM_APP_DRIVE, result); // NOSONAR(cpp:S3584): the window procedure owns the payload
         running_ = false;
         return;
     }
@@ -396,7 +396,7 @@ void Downloader::runFetchDrive(std::string id, bool folder, std::wstring apiKey,
         running_ = false;
         return;
     }
-    postOwned(hwnd, WM_APP_DRIVE, result);
+    postOwned(hwnd, WM_APP_DRIVE, result); // NOSONAR(cpp:S3584): the window procedure owns the payload
     running_ = false;
 }
 
@@ -419,7 +419,7 @@ void Downloader::runUrl(std::wstring url, std::wstring destPath, HWND hwnd) {
         p->totalSize = total;
         p->percent = total > 0 ? (static_cast<double>(got) * 100.0 / static_cast<double>(total))
                                : -1.0;   // -1 = length unknown
-        postOwned(hwnd, WM_APP_PROGRESS, p);
+        postOwned(hwnd, WM_APP_PROGRESS, p); // NOSONAR(cpp:S3584): the window procedure owns the payload
     };
 
     const http::DownloadResult r =
