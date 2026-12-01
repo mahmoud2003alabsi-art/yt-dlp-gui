@@ -25,7 +25,9 @@ void postDone(HWND hwnd, double sentinel, DWORD exitCode) {
     auto* p = new ProgressInfo{};
     p->percent = (sentinel == Downloader::ETA_SUCCESS) ? 100.0 : 0.0;
     p->etaSec = sentinel;
-    PostMessageW(hwnd, WM_APP_DONE, reinterpret_cast<WPARAM>(p), (LPARAM)exitCode);
+    if (!PostMessageW(hwnd, WM_APP_DONE, reinterpret_cast<WPARAM>(p),
+                      (LPARAM)exitCode))
+        delete p;   // the GUI thread owns the object once the post succeeds
 }
 
 void postFormatsFailure(HWND hwnd, LPARAM reason) {
@@ -199,7 +201,9 @@ void Downloader::run(DownloadOptions opts, HWND hwnd) {
             if (now - lastProgressPost >= 120 || info->percent >= 99.9) {
                 lastProgressPost = now;
                 auto* p = new ProgressInfo(*info);
-                PostMessageW(hwnd, WM_APP_PROGRESS, reinterpret_cast<WPARAM>(p), 0);
+                if (!PostMessageW(hwnd, WM_APP_PROGRESS,
+                                  reinterpret_cast<WPARAM>(p), 0))
+                    delete p;
             }
         } else if (!line.empty()) {
             proc::postLog(hwnd, line);
@@ -292,7 +296,8 @@ void Downloader::runFetch(std::wstring url, std::wstring ytdlpPath, HWND hwnd) {
         running_ = false;
         return;
     }
-    PostMessageW(hwnd, WM_APP_FORMATS, reinterpret_cast<WPARAM>(info), 0);
+    if (!PostMessageW(hwnd, WM_APP_FORMATS, reinterpret_cast<WPARAM>(info), 0))
+        delete info;
     running_ = false;
 }
 

@@ -266,7 +266,8 @@ void setupThread(HWND hwnd, bool needYtdlp, bool needFfmpeg) {
         result->message = L"تعذّر تجهيز الأدوات. تحقّق من اتصال الإنترنت "
                           L"أو نزّل الأدوات يدويًا وضعها بجانب البرنامج.";
 
-    PostMessageW(hwnd, WM_APP_TOOLS, reinterpret_cast<WPARAM>(result), 0);
+    if (!PostMessageW(hwnd, WM_APP_TOOLS, reinterpret_cast<WPARAM>(result), 0))
+        delete result;
     g_setupRunning = false;
     if (SUCCEEDED(comInit)) CoUninitialize();
 }

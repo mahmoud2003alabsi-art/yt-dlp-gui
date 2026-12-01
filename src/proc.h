@@ -51,7 +51,11 @@ inline std::wstring quoteArg(const std::wstring& arg) {
 // Posts one UTF-8 log line to the GUI thread.
 inline void postLog(HWND hwnd, const std::string& utf8Line) {
     auto* m = new std::string(utf8Line);
-    PostMessageW(hwnd, WM_APP_LOG, reinterpret_cast<WPARAM>(m), 0);
+    // Ownership moves to the GUI thread, which deletes it while handling
+    // WM_APP_LOG. If the message cannot be queued (window already gone),
+    // the object has to be freed here instead.
+    if (!PostMessageW(hwnd, WM_APP_LOG, reinterpret_cast<WPARAM>(m), 0))
+        delete m;
 }
 
 // Reads the whole pipe into one string (used for `yt-dlp -J`).
