@@ -140,13 +140,15 @@ bool isGoogleApiKey(const std::string& text) {
 }
 
 // ---- API URLs ----------------------------------------------------------
-std::string driveListUrl(const std::string& folderId, const std::string& apiKey) {
+std::string driveListUrl(const std::string& folderId, const std::string& apiKey,
+                         const std::string& pageToken) {
     const std::string q = "'" + folderId + "' in parents and trashed = false";
     std::string url = std::string(kApiBase) + "/files?q=" + percentEncode(q) +
                       "&pageSize=1000&orderBy=name&fields=" +
                       percentEncode(std::string("nextPageToken,files(") +
                                     kFileFields + ")") +
                       "&key=" + apiKey;
+    if (!pageToken.empty()) url += "&pageToken=" + percentEncode(pageToken);
     return url;
 }
 

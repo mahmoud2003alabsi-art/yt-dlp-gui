@@ -372,8 +372,7 @@ void Downloader::runFetchDrive(std::string id, bool folder, std::wstring apiKey,
     std::string pageToken;
     for (int page = 0; page < 20; ++page) {
         if (cancelRequested_.load()) break;
-        std::string url = driveListUrl(id, key);
-        if (!pageToken.empty()) url += "&pageToken=" + pageToken;
+        const std::string url = driveListUrl(id, key, pageToken);
 
         http::Response r = http::getText(widenAscii(url));
         if (!r.ok) {

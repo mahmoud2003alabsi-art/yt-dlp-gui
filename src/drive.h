@@ -43,7 +43,9 @@ struct DriveFile {
 };
 
 // files.list for one folder, restricted to the fields we display.
-std::string driveListUrl(const std::string& folderId, const std::string& apiKey);
+// pageToken is opaque; pass an empty string for the first page.
+std::string driveListUrl(const std::string& folderId, const std::string& apiKey,
+                         const std::string& pageToken = std::string());
 
 // files.get for a single file (metadata only).
 std::string driveFileUrl(const std::string& fileId, const std::string& apiKey);

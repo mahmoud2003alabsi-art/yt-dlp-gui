@@ -66,6 +66,12 @@ int main() {
 
         const std::string meta = driveFileUrl("FILE1234567890", key);
         CHECK(meta.find("/files/FILE1234567890?fields=") != std::string::npos);
+
+        // page tokens are opaque: "~!!x=y" must not break the query string.
+        const std::string paged = driveListUrl("FOLDER1234567890", key, "~!!a=b/c+d");
+        CHECK(paged.find("&pageToken=~%21%21a%3Db%2Fc%2Bd") != std::string::npos);
+        CHECK(paged.find("&pageToken=") > paged.find("&key="));
+        CHECK(driveListUrl("FOLDER1234567890", key, "").find("pageToken") == std::string::npos);
     }
 
     // ---- files.list response -------------------------------------------
