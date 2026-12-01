@@ -6,6 +6,8 @@ out/
 
 # Compiled binaries (built by CI, not committed)
 *.exe
+*.pdb
+*.res
 
 # IDE files
 .vscode/

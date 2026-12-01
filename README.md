@@ -6,37 +6,105 @@
 
 برنامج بواجهة رسومية عربية (من اليمين إلى اليسار) مكتوب بلغة **C++17** باستخدام Win32 API الخالص — بدون أي مكتبات واجهة خارجية — يعمل كواجهة أمامية لبرنامج سطر الأوامر **yt-dlp**.
 
-## طريقة الاستخدام (ثلاث خطوات فقط)
+## طريقة الاستخدام (خطوتان فقط)
 
-1. **الصق رابط الفيديو** في الحقل الأول.
-2. اضغط **«جلب الجودات»** (أو Enter) — يستعلم البرنامج عن الفيديو عبر `yt-dlp -J` ويعرض لك **كل الجودات المتوفرة فعليًا** لهذا الفيديو: الدقة، الامتداد، الحجم أو البت-ريت، وخيارات الصوت فقط.
-3. اختر الجودة واضغط **«تنزيل」**.
+1. **الصق رابط الفيديو** في الحقل الأول — يبدأ الجلب تلقائيًا، أو اضغط Enter.
+2. اختر الجودة من القائمة، ثم اضغط الزر الأزرق الكبير **«تنزيل»**.
+
+الزر الكبير يتغيّر بنفسه حسب الحالة: «جلب الجودات» ← «جارٍ الجلب…» ← «تنزيل» ← «جارٍ التنزيل…»،
+فلا تحتاج أن تعرف أي زر يجب أن تضغط. وتبقى كل الخيارات المتقدمة (المجلد، الأدوات، السجل) في مكانها
+بدون أن تعترض طريقك.
+
+## الشكل والواجهة
+
+واجهة مسطّحة حديثة مرسومة يدويًا بـ GDI (بدون أي مكتبة واجهات):
+رأس متدرّج اللون مع أيقونة التطبيق، وبطاقات بيضاء بحواف دائرية وظل خفيف،
+وأزرار مرسومة بالكامل (تدرّج عند مرور المؤشر، حلقة تركيز عند استخدام لوحة المفاتيح)،
+وشريط تقدم رفيع ينمو من اليمين، وسطر حالة يتلوّن حسب النتيجة (أخضر عند النجاح، أحمر عند الخطأ).
+كل المقاسات تُحسب من DPI الشاشة (96 / 120 / 144 / 192) فتبقى النصوص حادّة ومرتّبة.
+
+<p align="center">
+  <img src="docs/ui-preview.png" alt="واجهة البرنامج" width="820">
+  <br>
+  <sub>معاينة التصميم بمقاساته الحقيقية (٨٢٠×٧٢٠) — أزرار مرسومة يدويًا وشريط تقدم ينمو من اليمين</sub>
+</p>
 
 ## المزايا
 
 - **جلب الجودات المتاحة فعليًا** من الفيديو نفسه (وليس قائمة ثابتة) مع عنوان الفيديو.
-- **واجهة عربية RTL** كاملة مع خط واضح ولوحة سجل مباشرة.
-- **شريط تقدم حيّ** يعرض النسبة المئوية والسرعة والوقت المتبقي والحجم الإجمالي.
-- **خيارات صوت فقط** (m4a/webm) تُحمَّل كصوت مباشرة، وأفضل جودة تجمع الفيديو+الصوت.
+- **واجهة عربية RTL** كاملة، بخطوط نظام واضحة (Segoe UI) وأيقونات Segoe MDL2.
+- **زر واحد ذكي** يتغيّر بين الجلب والتنزيل حسب الحالة — أبسط ما يمكن لمستخدم لأول مرة.
+- **جلب تلقائي عند لصق الرابط**، والضغط على Enter يعمل من أي حقل.
+- **نافذة قابلة للتحجيم** بتنسيق يتمدّد مع الحجم، وواضحة على الشاشات عالية الدقة (High-DPI).
+- **شريط تقدم حيّ** يعرض النسبة المئوية والسرعة والوقت المتبقي والحجم المُنزَّل/الإجمالي.
+- **خيارات صوت فقط** (m4a/webm) تُحمَّل كما هي بدون إعادة ترميز، مع صفّ **MP3** لمن يريد التحويل.
+- **أفضل جودة** تجمع الفيديو+الصوت تلقائيًا (mp4 مع بديل mkv).
+- **أسماء ملفات عربية** محفوظة كما هي (بدون تقييدها بحروف لاتينية).
 - **اختيار مجلد الحفظ** (الافتراضي: `Videos\yt-dlp-gui`).
-- **سجل تحميلات** بطابع زمني يعرض مخرجات yt-dlp لحظة بلحظة.
-- **زر إلغاء** يقتل شجرة عملية yt-dlp بالكامل (مع ffmpeg التابعة).
-- **كشف تلقائي** لغياب yt-dlp عند بدء التشغيل مع رسالة إرشادية.
+- **سجل تحميلات** بطابع زمني يعرض مخرجات yt-dlp لحظة بلحظة (بما فيها تحذيرات stderr).
+- **زر إلغاء** يقتل شجرة عملية yt-dlp بالكامل (مع ffmpeg التابعة) فورًا.
+- **يدير أدواته بنفسه**: ينزّل/يحدّث yt-dlp و ffmpeg داخل مجلد البرنامج بضغطة زر أو عند أول تشغيل — بدون PATH ولا تثبيت.
+- **كشف تلقائي** لـ yt-dlp و ffmpeg: بجانب البرنامج ← مجلد الأدوات ← `PATH`.
 - **GitHub Actions** تبني الـ EXE تلقائيًا مع كل دفعة (push) — حمّل artifact من صفحة Actions.
 
 ## المتطلبات
 
 | المتطلب | ملاحظات |
 |---|---|
-| Windows 10 / 11 (64-bit) | لا يحتاج مثبّتًا — ملف EXE واحد |
-| [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) | ضع `yt-dlp.exe` في مجلد داخل `PATH` أو بجانب البرنامج |
-| [ffmpeg](https://www.gyan.dev/ffmpeg/builds/) | ضروري لدمج الصوت والصورة (أيضًا في `PATH`) |
+| Windows 10 / 11 (64-bit) | لا يحتاج مثبّتًا — مجلد واحد فقط |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) | **يُجهَّز تلقائيًا** — لا حاجة لتثبيته يدويًا |
+| [ffmpeg](https://github.com/BtbN/FFmpeg-Builds/releases) | **يُجهَّز تلقائيًا** (للدمج ولتحويل MP3) |
 
-## التثبيت والتشغيل
+## التشغيل — طريقتان، كلتاهما بدون أي إعداد
 
-1. ثبّت `yt-dlp.exe` و `ffmpeg.exe` وأضفهما إلى `PATH` (أسهل طريقة: `winget install yt-dlp` ثم `winget install Gyan.FFmpeg`).
-2. شغّل `yt-dlp-gui.exe` — لا حاجة لأي تثبيت.
+> ### ⚠ ظهرت شاشة زرقاء: «Windows protected your PC» والناشر غير معروف؟
+>
+> هذه شاشة **SmartScreen** من ويندوز نفسه، وليست رسالة من البرنامج: تظهر لأي ملف
+> `exe` **غير موقّع رقميًا** حُمّل من الإنترنت. البرنامج سليم ولم يتغيّر شيء فيه — لكن
+> ويندوز لا يعرف «الناشر» لأنه لا توجد شهادة توقيع (شراؤها يتم بهوية الشركة).
+>
+> **الحل الأسهل — خطوة واحدة تمنع ظهورها تمامًا:**
+>
+> 1. **قبل** فكّ الضغط: زر الفأرة الأيمن على `yt-dlp-gui-portable.zip` ← **خصائص / Properties**.
+> 2. أسفل تبويب «عام» ضع علامة على **«إلغاء الحجب» / «Unblock»** ← **موافق / OK**.
+> 3. الآن فكّ الضغط وشغّل `yt-dlp-gui.exe` — لن تظهر الشاشة الزرقاء إطلاقًا.
+>
+> (وللنسخة المفردة: نفس الشيء على `yt-dlp-gui.exe` مباشرة: يمين ← خصائص ← إلغاء الحجب ← موافق.)
+>
+> **وإن ظهرت مرة:** اضغط **More info / مزيد من المعلومات** ثم **Run anyway / تشغيل على أي حال**،
+> ويتذكّر ويندوز القرار لهذا الملف ولن يعيد السؤال.
+>
+> **الحل الجذري (لمن يوزّع البرنامج):** توقيع الـ EXE بشهادة Code Signing. أضفت خطوة توقيع
+> اختيارية في `.github/workflows/build.yml` تعمل تلقائيًا إذا وضعت السرّين
+> `WINDOWS_CERT_PFX_BASE64` و`WINDOWS_CERT_PASSWORD` في إعدادات المستودع، وتُتجاهل بصمت
+> إن لم يوجدا.
+>
+> ملاحظة: بعض أجهزة Windows 11 الحديثة تُشغّل **Smart App Control** فيمنع البرامج غير الموقّعة
+> بدون خيار «تشغيل على أي حال»؛ في هذه الحالة الحل الوحيد هو التوقيع أو إيقاف هذه الميزة
+> من إعدادات ويندوز.
+
+### 1) الحزمة الجاهزة (الأسهل، وبدون إنترنت للتنزيل)
+
+من صفحة **Actions** ← آخر تشغيل ناجح ← نزّل الأثر `yt-dlp-gui-portable`، ثم:
+
+1. فكّ ضغط الملف في أي مجلد.
+2. شغّل `yt-dlp-gui.exe` — كل شيء موجود بجانبه (`yt-dlp.exe` و `ffmpeg.exe`).
 3. الصق الرابط، اضغط «جلب الجودات»، اختر الجودة، ثم «تنزيل».
+
+### 2) ملف البرنامج وحده (يجهّز نفسه)
+
+1. شغّل `yt-dlp-gui.exe` (من الأثر `yt-dlp-gui-windows`).
+2. في أول تشغيل يسألك: «هل تريد تنزيل الأدوات تلقائيًا؟» اضغط **نعم** — ينزّل `yt-dlp.exe` و `ffmpeg.exe` ويحفظهما في `%LOCALAPPDATA%\yt-dlp-gui\bin`.
+3. بعدها لا تحتاج أي شيء: البرنامج يستخدم أدواته الخاصة تلقائيًا.
+
+### ترتيب البحث عن الأدوات
+
+`مجلد البرنامج` ← `%LOCALAPPDATA%\yt-dlp-gui\bin` ← `PATH` — ويظهر المسار المستخدم في السجل عند بدء التشغيل.
+
+### زر «⚙ الأدوات»
+
+- إن كانت الأدوات ناقصة: ينزّلها.
+- إن كانت موجودة: يحدّثها (مفيد جدًا إذا توقّف التنزيل لأن المواقع تغيّرت).
 
 ## البناء من المصدر
 
@@ -63,11 +131,17 @@ cmake --build build -j
 ### بنية سطر الأوامر المباشرة (بدون CMake)
 
 ```bash
+# 1) الموارد: ملفّ البيان (visual styles + دعم DPI) يُدمج داخل الـ EXE
+windres -I resources resources/app.rc -O coff -o app.res
+
+# 2) البرنامج
 x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
-    src/main.cpp src/downloader.cpp src/parser.cpp \
+    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp src/theme.cpp app.res \
     -o yt-dlp-gui.exe \
-    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid
+    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon
 ```
+
+> ملف `resources/app.rc` يُدمج تلقائيًا عند البناء عبر CMake أو عبر GitHub Actions.
 
 ## الاختبارات
 
@@ -83,9 +157,18 @@ yt-dlp-gui/
 ├── src/
 │   ├── parser.h/.cpp    # تحليل أسطر تقدم yt-dlp (دوال نقية قابلة للاختبار)
 │   ├── downloader.h/.cpp# محرك التحميل: خيط + أنبوب + رسائل للواجهة
+│   ├── tools.h/.cpp     # تنزيل yt-dlp و ffmpeg تلقائيًا + فكّ ضغط ffmpeg
+│   ├── proc.h           # مساعدات تشغيل العمليات والتقاط المخرجات
+│   ├── messages.h       # رسائل الخيوط إلى الواجهة (WM_APP_*)
+│   ├── theme.h/.cpp     # لوحة الألوان والخطوط ورسوم الأزرار والبطاقات
 │   └── main.cpp         # واجهة Win32 الرسومية
 ├── tests/
 │   └── test_parser.cpp  # اختبارات وحدة للمحلل
+├── resources/
+│   ├── app.rc           # الموارد (الأيقونة + البيان)
+│   ├── app.ico          # أيقونة التطبيق (16 → 256 بكسل)
+│   ├── app.manifest     # Visual styles + دعم DPI
+│   └── PORTABLE-README.txt  # ملف التعليمات داخل الحزمة الجاهزة
 ├── CMakeLists.txt
 └── README.md
 ```
@@ -100,8 +183,9 @@ yt-dlp-gui/
 
 ## ملاحظات
 
-- أسماء الملفات تُقيَّد بـ `--restrict-filenames` لضمان توافقها مع كل أنظمة الملفات (يمكن إزالة هذا الخيار من `downloader.cpp` إذا أردت أسماء عربية كاملة).
-- أمر الإلغاء يستخدم `taskkill /T /F` لضمان إنهاء yt-dlp وأي عملية ffmpeg تابعة.
+- تُحفظ أسماء الملفات بلغتها الأصلية (العربية وغيرها). أضف `--restrict-filenames` داخل `buildArgs()` إن أردت أسماء لاتينية فقط.
+- أمر الإلغاء يستخدم `taskkill /T /F` لإنهاء yt-dlp وأي عملية ffmpeg تابعة، حتى لو ضغطت «إلغاء» قبل بدء العملية.
+- مخرجات `stderr` تُقرأ في خيط منفصل، لذلك لا تُفسِد بيانات `yt-dlp -J` ولا تُوقف التحميل عند امتلاء الأنبوب.
 - البرنامج لا يحتوي على أي تتبّع أو إعلانات؛ إنه غلاف بسيط حول yt-dlp.
 
 ## الترخيص
@@ -118,36 +202,107 @@ yt-dlp-gui/
 
 A C++17 Windows GUI front-end for **yt-dlp**, written against the raw Win32 API — no external GUI frameworks. The UI is fully in Arabic with right-to-left layout.
 
-## Usage (three steps)
+## Usage (two steps)
 
-1. **Paste the video URL**.
-2. Press **"Fetch qualities"** (or Enter) — the app queries the video with `yt-dlp -J` and lists **the qualities actually available for that exact video**: resolution, extension, size or bitrate, plus audio-only options.
-3. Pick a quality and press **"Download"**.
+1. **Paste the video URL** — fetching starts by itself, or press Enter.
+2. Pick a quality and press the big blue **"Download"** button.
+
+That one button renames itself as the work progresses (fetch → fetching → download →
+downloading), so there is never a question of which control to press. Everything else
+(folder, tools, log) stays available without getting in the way.
+
+## Look and feel
+
+A modern flat UI drawn by hand with GDI — no UI toolkit. Gradient header with the app
+icon, white rounded cards with a soft contact shadow, fully custom-drawn buttons
+(hover tint, focus ring), a slim right-to-left progress bar, and a status line that
+turns green on success and red on failure. Every metric is derived from the monitor
+DPI, so text stays crisp at 100 %, 125 %, 150 % and 200 %.
+
+<p align="center">
+  <img src="docs/ui-preview.png" alt="App window" width="820">
+  <br>
+  <sub>Layout preview at its real metrics (820×720) — hand-drawn buttons, right-to-left progress bar</sub>
+</p>
 
 ## Features
 
 - **Real available qualities** fetched from the video itself (not a fixed list), with the video title.
-- Native **RTL Arabic interface** with a live log panel.
-- **Live progress bar**: percent, speed, ETA and total size.
-- **Audio-only options** (m4a/webm) downloaded directly as audio.
+- Native **RTL Arabic interface** with Segoe UI typography and Segoe MDL2 icons.
+- **One smart action button** that switches between fetch and download — the simplest possible first run.
+- **Auto-fetch on paste**, and Enter works from any field.
+- **Resizable window** with a responsive layout, crisp on **high-DPI** screens.
+- **Live progress bar**: percent, speed, ETA and downloaded/total size.
+- **Audio-only options** (m4a/webm) kept as-is, plus an **MP3** conversion row.
+- **Best quality** merges video+audio automatically (mp4, falling back to mkv).
+- **Unicode file names** preserved (Arabic titles stay readable).
 - **Output folder picker** (default: `Videos\yt-dlp-gui`).
-- **Timestamped download log** streaming yt-dlp output.
-- **Cancel button** that kills the whole yt-dlp process tree.
-- Automatic **yt-dlp detection** at startup with a helpful warning.
+- **Timestamped download log** streaming yt-dlp output, stderr warnings included.
+- **Cancel button** that kills the whole yt-dlp process tree immediately.
+- **Self-managing tools**: downloads/updates yt-dlp and ffmpeg into its own folder on demand — no `PATH`, no installers.
+- **Automatic detection** order: app folder → app tool folder → `PATH`.
 
 ## Requirements
 
 | Requirement | Notes |
 |---|---|
-| Windows 10 / 11 (64-bit) | Single portable EXE, no installer |
-| [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) | `yt-dlp.exe` in `PATH` or next to the app |
-| [ffmpeg](https://www.gyan.dev/ffmpeg/builds/) | Required for merging and MP3 conversion (also in `PATH`) |
+| Windows 10 / 11 (64-bit) | One portable folder, no installer |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) | **Installed automatically** — nothing to do by hand |
+| [ffmpeg](https://github.com/BtbN/FFmpeg-Builds/releases) | **Installed automatically** (merging + MP3) |
 
-## Install & Run
+## Run it — two ways, both zero-setup
 
-1. Install yt-dlp and ffmpeg and add them to `PATH` (easiest: `winget install yt-dlp`, then `winget install Gyan.FFmpeg`).
-2. Run `yt-dlp-gui.exe` — no installation needed.
-3. Paste a URL, pick a quality, press **Download**.
+> ### ⚠ Blue screen saying "Windows protected your PC" / Unknown publisher?
+>
+> That is **SmartScreen**, a Windows feature — not a message from this app. It appears
+> for any **unsigned** `exe` downloaded from the internet, because Windows cannot name a
+> publisher without a code-signing certificate.
+>
+> **One-step fix that removes it for good:**
+>
+> 1. **Before** unzipping, right-click `yt-dlp-gui-portable.zip` → **Properties**.
+> 2. At the bottom of the *General* tab tick **Unblock** → **OK**.
+> 3. Unzip and run `yt-dlp-gui.exe` — the blue screen will not appear at all.
+>
+> (Single EXE: do the same on `yt-dlp-gui.exe` itself.)
+>
+> **If it already appeared:** *More info* → *Run anyway*; Windows remembers that choice
+> for the file.
+>
+> **Real fix for distributors:** sign the EXE. `.github/workflows/build.yml` contains an
+> optional signing step that activates when the repository secrets
+> `WINDOWS_CERT_PFX_BASE64` and `WINDOWS_CERT_PASSWORD` exist, and is skipped silently
+> when they don't.
+>
+> Note: some fresh Windows 11 installs enable **Smart App Control**, which blocks unsigned
+> apps outright with no "Run anyway" button. The only fixes there are signing the binary or
+> turning that feature off in Windows settings.
+
+### 1) Ready-made package (easiest, works offline)
+
+From the **Actions** tab, open the last green run and download the
+`yt-dlp-gui-portable` artifact, then:
+
+1. Unzip it anywhere.
+2. Run `yt-dlp-gui.exe` — `yt-dlp.exe` and `ffmpeg.exe` are already beside it.
+3. Paste a URL, press **Fetch qualities**, pick one, press **Download**.
+
+### 2) The bare EXE (sets itself up)
+
+1. Run `yt-dlp-gui.exe` (artifact `yt-dlp-gui-windows`).
+2. On first start it asks "download the tools automatically?" — press **Yes**;
+   `yt-dlp.exe` and `ffmpeg.exe` land in `%LOCALAPPDATA%\yt-dlp-gui\bin`.
+3. That's it: the app always prefers its own copies.
+
+### Tool lookup order
+
+`app folder` → `%LOCALAPPDATA%\yt-dlp-gui\bin` → `PATH`; the path in use is
+logged at startup.
+
+### The "⚙ Tools" button
+
+- Missing tools → it downloads them.
+- Tools present → it updates them (handy whenever a site change breaks downloads).
 
 ## Building from Source
 
@@ -174,11 +329,17 @@ Open the folder (File → Open → CMake...), select the x64-Release configurati
 ### Plain command line (no CMake)
 
 ```bash
+# 1) Resources: the manifest (visual styles + DPI awareness) goes into the EXE
+windres -I resources resources/app.rc -O coff -o app.res
+
+# 2) The app
 x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
-    src/main.cpp src/downloader.cpp src/parser.cpp \
+    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp src/theme.cpp app.res \
     -o yt-dlp-gui.exe \
-    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid
+    -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon
 ```
+
+> `resources/app.rc` is compiled automatically by CMake and by the GitHub Actions build.
 
 ## Tests
 
@@ -193,10 +354,19 @@ g++ -std=c++17 -o test_parser tests/test_parser.cpp src/parser.cpp && ./test_par
 yt-dlp-gui/
 ├── src/
 │   ├── parser.h/.cpp     # yt-dlp progress-line parsing (pure, testable)
-│   ├── downloader.h/.cpp # engine: thread + pipe + GUI messages
+│   ├── downloader.h/.cpp # engine: thread + pipes + GUI messages
+│   ├── tools.h/.cpp      # in-app yt-dlp / ffmpeg download + unzip
+│   ├── proc.h            # child-process helpers (pipes, quoting, kill)
+│   ├── messages.h        # worker -> GUI messages (WM_APP_*)
+│   ├── theme.h/.cpp      # palette, fonts, button/card painting
 │   └── main.cpp          # Win32 GUI
 ├── tests/
 │   └── test_parser.cpp   # parser unit tests
+├── resources/
+│   ├── app.rc            # resources (icon + manifest)
+│   ├── app.ico           # app icon (16 -> 256 px)
+│   ├── app.manifest      # visual styles + DPI awareness
+│   └── PORTABLE-README.txt  # instructions shipped in the portable zip
 ├── CMakeLists.txt
 └── README.md
 ```
@@ -211,8 +381,9 @@ yt-dlp-gui/
 
 ## Notes
 
-- File names are sanitized with `--restrict-filenames` for maximum filesystem compatibility (remove it in `downloader.cpp` if you want full Unicode names).
-- Cancel uses `taskkill /T /F` so yt-dlp and any child ffmpeg processes are all terminated.
+- File names keep their original language (Arabic and others); add `--restrict-filenames` in `buildArgs()` if you prefer ASCII-only names.
+- Cancel uses `taskkill /T /F` so yt-dlp and any child ffmpeg processes all die — even when Cancel is pressed before the process has started.
+- stdout and stderr are read on separate threads, so a chatty stderr never corrupts `yt-dlp -J` output nor blocks the pipe.
 - No telemetry, no ads — just a thin wrapper around yt-dlp.
 
 ## License

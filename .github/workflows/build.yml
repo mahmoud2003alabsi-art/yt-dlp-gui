@@ -21,7 +21,11 @@ jobs:
           update: false
           install: >-
             mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-binutils
             mingw-w64-x86_64-cmake
+            curl
+            zip
+            unzip
 
       - name: Run unit tests
         shell: msys2 {0}
@@ -29,20 +33,88 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -o test_parser tests/test_parser.cpp src/parser.cpp
           ./test_parser
 
-      - name: Build EXE (MinGW g++)
+      - name: Build resources (manifest with visual styles + DPI awareness)
         shell: msys2 {0}
         run: |
           mkdir -p build
+          windres -I resources resources/app.rc -O coff -o build/app.res
+          ls -la build/app.res
+
+      - name: Build EXE (MinGW g++)
+        shell: msys2 {0}
+        run: |
           g++ -std=c++17 -O2 -Wall -Wextra -municode -mwindows \
             -static -static-libgcc -static-libstdc++ \
-            src/main.cpp src/downloader.cpp src/parser.cpp \
+            src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp src/theme.cpp \
+            build/app.res \
             -o build/yt-dlp-gui.exe \
-            -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid
+            -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon
           ls -la build/yt-dlp-gui.exe
 
-      - name: Upload artifact
+      # ---- optional code signing -----------------------------------------
+      # "Windows protected your PC" (SmartScreen) is Windows reacting to an
+      # unsigned EXE. Give the repository the secrets WINDOWS_CERT_PFX_BASE64
+      # (a base64-encoded .pfx) and WINDOWS_CERT_PASSWORD and this step signs
+      # the build, so the warning disappears for everyone. Without the secrets
+      # it prints a note and succeeds, so the pipeline is unaffected.
+      - name: Sign the EXE (optional)
+        shell: msys2 {0}
+        env:
+          CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if [ -z "$CERT_PFX_BASE64" ]; then
+            echo "no code-signing certificate configured - skipping"
+            exit 0
+          fi
+          printf '%s' "$CERT_PFX_BASE64" | base64 -d > cert.pfx
+          # signtool ships with the Windows SDK that is already on the runner.
+          SIGNTOOL="$(powershell -NoProfile -Command "(Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like '*x64*' } | Select-Object -First 1).FullName" | tr -d '\r')"
+          if [ -z "$SIGNTOOL" ] || [ ! -f "$SIGNTOOL" ]; then
+            echo "signtool.exe was not found on this runner"
+            exit 1
+          fi
+          "$SIGNTOOL" sign /f cert.pfx /p "$CERT_PASSWORD" /fd sha256 \
+            /tr http://timestamp.digicert.com /td sha256 build/yt-dlp-gui.exe
+          rm -f cert.pfx
+          echo "EXE signed"
+
+      - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:
           name: yt-dlp-gui-windows
           path: build/yt-dlp-gui.exe
+          if-no-files-found: error
+
+      # ---- everything in one folder: app + yt-dlp + ffmpeg ---------------
+      - name: Assemble portable package
+        shell: msys2 {0}
+        run: |
+          mkdir -p release ffmpeg_tmp
+          cp build/yt-dlp-gui.exe release/
+          cp resources/PORTABLE-README.txt release/README.txt
+
+          curl -L --fail --retry 3 --proto '=https' --proto-redir '=https' --tlsv1.2 \
+            -o release/yt-dlp.exe \
+            https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe
+
+          curl -L --fail --retry 3 --proto '=https' --proto-redir '=https' --tlsv1.2 \
+            -o ffmpeg.zip \
+            https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip
+          unzip -q ffmpeg.zip -d ffmpeg_tmp
+          find ffmpeg_tmp -name ffmpeg.exe -exec cp {} release/ \;
+
+          # The package is useless without all three files: fail loudly.
+          for f in yt-dlp-gui.exe yt-dlp.exe ffmpeg.exe README.txt; do
+            test -f "release/$f" || { echo "missing release/$f"; exit 1; }
+          done
+          ls -la release
+          (cd release && zip -q -r ../yt-dlp-gui-portable.zip .)
+          ls -la yt-dlp-gui-portable.zip
+
+      - name: Upload portable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: yt-dlp-gui-portable
+          path: yt-dlp-gui-portable.zip
           if-no-files-found: error
