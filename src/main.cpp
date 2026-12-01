@@ -695,6 +695,7 @@ static void startFetch(HWND hwnd) {
 
     g_videoTitle.clear();
     clearQualityCombo(L"جارٍ الجلب…");
+    InvalidateRect(hwnd, &L.cardUrl, FALSE);   // drop the old title now
     logLine("[fetch] " + wideToUtf8(u));
 
     g_phase = Phase::Fetching;
