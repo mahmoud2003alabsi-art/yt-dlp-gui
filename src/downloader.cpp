@@ -15,6 +15,8 @@
 // ============================================================
 #include "downloader.h"
 
+#include <memory>
+
 #include "http.h"
 #include "proc.h"
 
@@ -321,10 +323,13 @@ std::wstring widenAscii(const std::string& s) {
 }
 
 // Post from a worker thread; the window procedure owns the payload.
+// Ownership only leaves the unique_ptr once the message is really queued,
+// so a failed PostMessage cannot leak (and the analyser can see that).
 template <typename T>
 void postOwned(HWND hwnd, UINT msg, T* payload, LPARAM extra = 0) {
-    if (!PostMessageW(hwnd, msg, reinterpret_cast<WPARAM>(payload), extra))
-        delete payload;
+    std::unique_ptr<T> owned(payload);
+    if (PostMessageW(hwnd, msg, reinterpret_cast<WPARAM>(owned.get()), extra))
+        owned.release(); // handed over to the window procedure
 }
 
 } // namespace
@@ -358,7 +363,7 @@ void Downloader::runFetchDrive(std::string id, bool folder, std::wstring apiKey,
             if (parseDriveFileJson(r.body, f)) result->files.push_back(f);
             else result->error = L"تعذّرت قراءة بيانات الملف من Google";
         }
-        postOwned(hwnd, WM_APP_DRIVE, result); // NOSONAR(cpp:S3584): the window procedure owns the payload
+        postOwned(hwnd, WM_APP_DRIVE, result);
         running_ = false;
         return;
     }
@@ -396,7 +401,7 @@ void Downloader::runFetchDrive(std::string id, bool folder, std::wstring apiKey,
         running_ = false;
         return;
     }
-    postOwned(hwnd, WM_APP_DRIVE, result); // NOSONAR(cpp:S3584): the window procedure owns the payload
+    postOwned(hwnd, WM_APP_DRIVE, result);
     running_ = false;
 }
 
@@ -419,7 +424,7 @@ void Downloader::runUrl(std::wstring url, std::wstring destPath, HWND hwnd) {
         p->totalSize = total;
         p->percent = total > 0 ? (static_cast<double>(got) * 100.0 / static_cast<double>(total))
                                : -1.0;   // -1 = length unknown
-        postOwned(hwnd, WM_APP_PROGRESS, p); // NOSONAR(cpp:S3584): the window procedure owns the payload
+        postOwned(hwnd, WM_APP_PROGRESS, p);
     };
 
     const http::DownloadResult r =
