@@ -23,6 +23,7 @@ if(WIN32)
         src/downloader.cpp
         src/parser.cpp
         src/tools.cpp
+        src/theme.cpp
         resources/app.rc
     )
     target_link_libraries(yt-dlp-gui PRIVATE

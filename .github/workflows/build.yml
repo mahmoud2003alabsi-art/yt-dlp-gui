@@ -45,7 +45,7 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -municode -mwindows \
             -static -static-libgcc -static-libstdc++ \
-            src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp \
+            src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp src/theme.cpp \
             build/app.res \
             -o build/yt-dlp-gui.exe \
             -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon

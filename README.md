@@ -6,16 +6,29 @@
 
 برنامج بواجهة رسومية عربية (من اليمين إلى اليسار) مكتوب بلغة **C++17** باستخدام Win32 API الخالص — بدون أي مكتبات واجهة خارجية — يعمل كواجهة أمامية لبرنامج سطر الأوامر **yt-dlp**.
 
-## طريقة الاستخدام (ثلاث خطوات فقط)
+## طريقة الاستخدام (خطوتان فقط)
 
-1. **الصق رابط الفيديو** في الحقل الأول.
-2. اضغط **«جلب الجودات»** (أو Enter) — يستعلم البرنامج عن الفيديو عبر `yt-dlp -J` ويعرض لك **كل الجودات المتوفرة فعليًا** لهذا الفيديو: الدقة، الامتداد، الحجم أو البت-ريت، وخيارات الصوت فقط.
-3. اختر الجودة واضغط **«تنزيل」**.
+1. **الصق رابط الفيديو** في الحقل الأول — يبدأ الجلب تلقائيًا، أو اضغط Enter.
+2. اختر الجودة من القائمة، ثم اضغط الزر الأزرق الكبير **«تنزيل»**.
+
+الزر الكبير يتغيّر بنفسه حسب الحالة: «جلب الجودات» ← «جارٍ الجلب…» ← «تنزيل» ← «جارٍ التنزيل…»،
+فلا تحتاج أن تعرف أي زر يجب أن تضغط. وتبقى كل الخيارات المتقدمة (المجلد، الأدوات، السجل) في مكانها
+بدون أن تعترض طريقك.
+
+## الشكل والواجهة
+
+واجهة مسطّحة حديثة مرسومة يدويًا بـ GDI (بدون أي مكتبة واجهات):
+رأس متدرّج اللون مع أيقونة التطبيق، وبطاقات بيضاء بحواف دائرية وظل خفيف،
+وأزرار مرسومة بالكامل (تدرّج عند مرور المؤشر، حلقة تركيز عند استخدام لوحة المفاتيح)،
+وشريط تقدم رفيع ينمو من اليمين، وسطر حالة يتلوّن حسب النتيجة (أخضر عند النجاح، أحمر عند الخطأ).
+كل المقاسات تُحسب من DPI الشاشة (96 / 120 / 144 / 192) فتبقى النصوص حادّة ومرتّبة.
 
 ## المزايا
 
 - **جلب الجودات المتاحة فعليًا** من الفيديو نفسه (وليس قائمة ثابتة) مع عنوان الفيديو.
-- **واجهة عربية RTL** كاملة مع خط واضح ولوحة سجل مباشرة.
+- **واجهة عربية RTL** كاملة، بخطوط نظام واضحة (Segoe UI) وأيقونات Segoe MDL2.
+- **زر واحد ذكي** يتغيّر بين الجلب والتنزيل حسب الحالة — أبسط ما يمكن لمستخدم لأول مرة.
+- **جلب تلقائي عند لصق الرابط**، والضغط على Enter يعمل من أي حقل.
 - **نافذة قابلة للتحجيم** بتنسيق يتمدّد مع الحجم، وواضحة على الشاشات عالية الدقة (High-DPI).
 - **شريط تقدم حيّ** يعرض النسبة المئوية والسرعة والوقت المتبقي والحجم المُنزَّل/الإجمالي.
 - **خيارات صوت فقط** (m4a/webm) تُحمَّل كما هي بدون إعادة ترميز، مع صفّ **MP3** لمن يريد التحويل.
@@ -91,7 +104,7 @@ windres -I resources resources/app.rc -O coff -o app.res
 
 # 2) البرنامج
 x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
-    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp app.res \
+    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp src/theme.cpp app.res \
     -o yt-dlp-gui.exe \
     -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon
 ```
@@ -115,11 +128,13 @@ yt-dlp-gui/
 │   ├── tools.h/.cpp     # تنزيل yt-dlp و ffmpeg تلقائيًا + فكّ ضغط ffmpeg
 │   ├── proc.h           # مساعدات تشغيل العمليات والتقاط المخرجات
 │   ├── messages.h       # رسائل الخيوط إلى الواجهة (WM_APP_*)
+│   ├── theme.h/.cpp     # لوحة الألوان والخطوط ورسوم الأزرار والبطاقات
 │   └── main.cpp         # واجهة Win32 الرسومية
 ├── tests/
 │   └── test_parser.cpp  # اختبارات وحدة للمحلل
 ├── resources/
-│   ├── app.rc           # الموارد (يُضمّن البيان)
+│   ├── app.rc           # الموارد (الأيقونة + البيان)
+│   ├── app.ico          # أيقونة التطبيق (16 → 256 بكسل)
 │   ├── app.manifest     # Visual styles + دعم DPI
 │   └── PORTABLE-README.txt  # ملف التعليمات داخل الحزمة الجاهزة
 ├── CMakeLists.txt
@@ -155,16 +170,29 @@ yt-dlp-gui/
 
 A C++17 Windows GUI front-end for **yt-dlp**, written against the raw Win32 API — no external GUI frameworks. The UI is fully in Arabic with right-to-left layout.
 
-## Usage (three steps)
+## Usage (two steps)
 
-1. **Paste the video URL**.
-2. Press **"Fetch qualities"** (or Enter) — the app queries the video with `yt-dlp -J` and lists **the qualities actually available for that exact video**: resolution, extension, size or bitrate, plus audio-only options.
-3. Pick a quality and press **"Download"**.
+1. **Paste the video URL** — fetching starts by itself, or press Enter.
+2. Pick a quality and press the big blue **"Download"** button.
+
+That one button renames itself as the work progresses (fetch → fetching → download →
+downloading), so there is never a question of which control to press. Everything else
+(folder, tools, log) stays available without getting in the way.
+
+## Look and feel
+
+A modern flat UI drawn by hand with GDI — no UI toolkit. Gradient header with the app
+icon, white rounded cards with a soft contact shadow, fully custom-drawn buttons
+(hover tint, focus ring), a slim right-to-left progress bar, and a status line that
+turns green on success and red on failure. Every metric is derived from the monitor
+DPI, so text stays crisp at 100 %, 125 %, 150 % and 200 %.
 
 ## Features
 
 - **Real available qualities** fetched from the video itself (not a fixed list), with the video title.
-- Native **RTL Arabic interface** with a live log panel.
+- Native **RTL Arabic interface** with Segoe UI typography and Segoe MDL2 icons.
+- **One smart action button** that switches between fetch and download — the simplest possible first run.
+- **Auto-fetch on paste**, and Enter works from any field.
 - **Resizable window** with a responsive layout, crisp on **high-DPI** screens.
 - **Live progress bar**: percent, speed, ETA and downloaded/total size.
 - **Audio-only options** (m4a/webm) kept as-is, plus an **MP3** conversion row.
@@ -242,7 +270,7 @@ windres -I resources resources/app.rc -O coff -o app.res
 
 # 2) The app
 x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
-    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp app.res \
+    src/main.cpp src/downloader.cpp src/parser.cpp src/tools.cpp src/theme.cpp app.res \
     -o yt-dlp-gui.exe \
     -lcomctl32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lurlmon
 ```
@@ -266,11 +294,13 @@ yt-dlp-gui/
 │   ├── tools.h/.cpp      # in-app yt-dlp / ffmpeg download + unzip
 │   ├── proc.h            # child-process helpers (pipes, quoting, kill)
 │   ├── messages.h        # worker -> GUI messages (WM_APP_*)
+│   ├── theme.h/.cpp      # palette, fonts, button/card painting
 │   └── main.cpp          # Win32 GUI
 ├── tests/
 │   └── test_parser.cpp   # parser unit tests
 ├── resources/
-│   ├── app.rc            # resources (embeds the manifest)
+│   ├── app.rc            # resources (icon + manifest)
+│   ├── app.ico           # app icon (16 -> 256 px)
 │   ├── app.manifest      # visual styles + DPI awareness
 │   └── PORTABLE-README.txt  # instructions shipped in the portable zip
 ├── CMakeLists.txt

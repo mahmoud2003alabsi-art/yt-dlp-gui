@@ -275,8 +275,9 @@ void Downloader::runFetch(std::wstring url, std::wstring ytdlpPath, HWND hwnd) {
     CloseHandle(c.errRead);
 
     if (cancelRequested_.load() || code != 0) {
-        // Non-zero exit: bad URL, network error, unsupported site...
-        postFormatsFailure(hwnd, 0);
+        // 4 = the user pressed Cancel; anything else is a real failure
+        // (bad URL, network error, unsupported site...).
+        postFormatsFailure(hwnd, cancelRequested_.load() ? 4 : 0);
         running_ = false;
         return;
     }
