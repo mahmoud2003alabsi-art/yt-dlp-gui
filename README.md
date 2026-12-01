@@ -43,7 +43,7 @@
 - **اختيار مجلد الحفظ** (الافتراضي: `Videos\yt-dlp-gui`).
 - **سجل تحميلات** بطابع زمني يعرض مخرجات yt-dlp لحظة بلحظة (بما فيها تحذيرات stderr).
 - **زر إلغاء** يقتل شجرة عملية yt-dlp بالكامل (مع ffmpeg التابعة) فورًا.
-- **Google Drive**: تصفّح مجلدًا مشتركًا برابط واعرض فيديوهاته بجودتها وحجمها ومدة كل واحد، ثم نزّل ما تختاره.
+- **Google Drive بلا أي مفتاح**: تصفّح مجلدًا مشتركًا برابط، واختر الفيديو من قائمة منسدلة تعرض الاسم والجودة والحجم.
 - **يدير أدواته بنفسه**: ينزّل/يحدّث yt-dlp و ffmpeg داخل مجلد البرنامج بضغطة زر أو عند أول تشغيل — بدون PATH ولا تثبيت.
 - **كشف تلقائي** لـ yt-dlp و ffmpeg: بجانب البرنامج ← مجلد الأدوات ← `PATH`.
 - **GitHub Actions** تبني الـ EXE تلقائيًا مع كل دفعة (push) — حمّل artifact من صفحة Actions.
@@ -111,24 +111,28 @@
 - إن كانت الأدوات ناقصة: ينزّلها.
 - إن كانت موجودة: يحدّثها (مفيد جدًا إذا توقّف التنزيل لأن المواقع تغيّرت).
 
-## Google Drive — تصفّح مجلد وشاهد فيديوهاته وجودتها
+## Google Drive — تصفّح المجلد ونزّل ما تختاره (بلا مفتاح API)
 
-يدعم البرنامج مجلدات Google Drive **المشتركة برابط** («أي شخص لديه الرابط»):
+لا مفتاح، ولا تسجيل دخول، ولا مشروع Google Cloud. البرنامج يقرأ **نفس الصفحة العامة**
+التي يفتحها المتصفح عندما تفتح رابط المجلد، ثم يستخرج منها أسماء الفيديوهات وأحجامها.
 
-1. **مرة واحدة — مفتاح API (دقيقتان):** جوجل لا تسمح لأي برنامج سطح مكتب بقراءة محتويات
-   مجلد بدون مفتاح. الصق رابط مجلد Drive، سيظهر لك شرح، اضغط «نعم» لتفتح صفحة Google Cloud،
-   ثم: **Enable** لـ Google Drive API ← **Credentials** ← **Create credentials** ← **API key**،
-   وانسخ المفتاح. ارجع إلى البرنامج، الصق المفتاح في حقل الرابط، واضغط **«جلب الجودات»** — يُحفظ
-   في جهازك فقط (`%LOCALAPPDATA%\yt-dlp-gui\drive.key`) ولا يُرسل لأي طرف غير Google.
-2. **بعدها:** الصق رابط المجلد ← تظهر قائمة **كل فيديوهات المجلد** في القائمة المنسدلة:
-   الاسم + الجودة (1080p / 4K…) + الحجم + المدة.
-3. اختر الفيديو واضغط **«تنزيل»** — يُنزَّل مباشرة من Drive مع شريط تقدّم وإلغاء.
+1. شارك المجلد في Drive بخيار **«أي شخص لديه الرابط»** (Viewer يكفي).
+2. الصق رابط المجلد في البرنامج واضغط **«جلب الجودات»**.
+3. تظهر **قائمة منسدلة بسهم ▼** فيها كل فيديو في المجلد، وكل سطر يعرض:
+   `الاسم — الجودة • الحجم`
+   مثال: `محاضرة 1.mp4 — 1080p • 1.2 GB`، وإن لم يذكر الاسم جودة معيّنة يُكتب
+   `الجودة الأصلية` (أي أن الملف يُنزَّل كما رفعه صاحبه، دون إعادة ترميز).
+4. اختر الفيديو واضغط **«تنزيل»** — يُنزَّل مباشرة من Drive مع شريط تقدّم وإلغاء.
 
-**ملاحظات:**
-- المجلد يجب أن يكون مشتركًا بخيار «أي شخص لديه الرابط» (Viewer يكفي).
-- يظهر الفيديو فقط؛ الملفات الأخرى (PDF/مستندات Google) لا تُعرض.
-- التنزيل واحد في كل مرة (نفس زر التنزيل الحالي)، والمجلد الخاص بحسابك يحتاج تسجيل دخول OAuth
-  غير مدعوم حاليًا.
+**ملاحظات صريحة:**
+- تعرض Google للزائر غير المسجّل الاسم والحجم، ولا تعرض دقّة الفيديو نفسها (1080p/720p)؛
+  لذلك تُستخرج الجودة من اسم الملف إن كانت مكتوبة فيه، وإلا تُكتب «الجودة الأصلية».
+- يظهر ما يعرضه Drive للزائر: الملفات من نوع فيديو. مستندات Google (Docs/Sheets) لا تُعرض.
+- مجلد بحسابك **غير** مشترك برابط لا يمكن قراءته بدون تسجيل دخول، وهذا خارج نطاق البرنامج.
+- المجلدات الكبيرة جدًا: يُدمج ما تعرضه الصفحة الرئيسية (أول دفعة مع الأحجام) مع صفحة
+  `embeddedfolderview` (كل الملفات بالأسماء) لتعطي أطول قائمة ممكنة.
+- إن أعاد Google صفحة تحذير بدل ملف الفيديو، يحذف البرنامج الملف الناتج وينبّهك بدل أن
+  يحفظ صفحة HTML باسم فيديو.
 
 ## البناء من المصدر
 
@@ -188,7 +192,8 @@ yt-dlp-gui/
 │   ├── proc.h           # مساعدات تشغيل العمليات والتقاط المخرجات
 │   ├── messages.h       # رسائل الخيوط إلى الواجهة (WM_APP_*)
 │   ├── theme.h/.cpp     # لوحة الألوان والخطوط ورسوم الأزرار والبطاقات
-│   ├── drive.h/.cpp     # روابط Google Drive + بناء استعلامات API وتحليلها
+│   ├── drive.h/.cpp     # روابط Google Drive + قراءة صفحة المجلد العامة
+│   ├── picker.h/.cpp    # القائمة المنسدلة المرسومة يدويًا (مع سهم ▼)
 │   ├── http.h/.cpp      # WinHTTP: جلب JSON وتنزيل مباشر مع تقدّم
 │   ├── json.h           # قارئ JSON صغير مشترك
 │   └── main.cpp         # واجهة Win32 الرسومية
@@ -269,7 +274,7 @@ DPI, so text stays crisp at 100 %, 125 %, 150 % and 200 %.
 - **Output folder picker** (default: `Videos\yt-dlp-gui`).
 - **Timestamped download log** streaming yt-dlp output, stderr warnings included.
 - **Cancel button** that kills the whole yt-dlp process tree immediately.
-- **Google Drive**: browse a link-shared folder, see every video with its quality, size and duration, then download the one you pick.
+- **Google Drive, no key needed**: browse a link-shared folder and pick a video from a drop-down that shows the name, quality and size.
 - **Self-managing tools**: downloads/updates yt-dlp and ffmpeg into its own folder on demand — no `PATH`, no installers.
 - **Automatic detection** order: app folder → app tool folder → `PATH`.
 
@@ -340,21 +345,24 @@ logged at startup.
 - Missing tools → it downloads them.
 - Tools present → it updates them (handy whenever a site change breaks downloads).
 
-## Google Drive — browse a folder, see each video's quality
+## Google Drive — browse a folder and download what you pick (no API key)
 
-Link-shared folders ("anyone with the link") are supported:
+No key, no sign-in, no Google Cloud project. The app reads **the same public page a
+browser shows** for a shared folder link and takes the names and sizes from it.
 
-1. **One-time API key (2 minutes).** Google does not let a desktop app list a folder without
-   a credential. Paste a Drive folder link and the app explains it: press *Yes* to open
-   Google Cloud, **Enable** the Google Drive API, then **Credentials → Create credentials →
-   API key** and copy it. Paste that key into the link field and press the fetch button —
-   it is stored locally (`%LOCALAPPDATA%\yt-dlp-gui\drive.key`) and only ever sent to Google.
-2. **After that:** paste a folder link and the drop-down lists **every video in the folder**
-   with its name, quality (1080p / 4K…), size and duration.
-3. Pick one and press **Download** — it streams straight from Drive with progress and cancel.
+1. Share the folder in Drive as **"Anyone with the link"** (Viewer is enough).
+2. Paste the folder link and press the fetch button.
+3. A **drop-down with a wide ▼ arrow** lists every video in the folder, one row each:
+   `name — quality • size`, e.g. `lecture 1.mp4 — 1080p • 1.2 GB`. When the name does not
+   carry a resolution the row says `original quality` (the file is downloaded exactly as
+   it was uploaded, no re-encoding).
+4. Pick one and press **Download** — it streams straight from Drive with progress and cancel.
 
-**Limits:** the folder must be shared as "anyone with the link"; only video files are listed;
-one download at a time; private folders would need OAuth sign-in, which is not implemented.
+**Honest limits:** Google shows a signed-out visitor the name and size, but not the video
+resolution, so the quality column is read from the file name when it is there. Only video
+files are listed; a folder that is not link-shared needs a sign-in and is out of scope.
+Very large folders are assembled from two public pages (the folder page, which carries
+sizes, plus `embeddedfolderview`, which carries names only).
 
 ## Building from Source
 
@@ -414,7 +422,8 @@ yt-dlp-gui/
 │   ├── proc.h            # child-process helpers (pipes, quoting, kill)
 │   ├── messages.h        # worker -> GUI messages (WM_APP_*)
 │   ├── theme.h/.cpp      # palette, fonts, button/card painting
-│   ├── drive.h/.cpp      # Google Drive links, API queries and JSON decoding
+│   ├── drive.h/.cpp      # Google Drive links + public folder-page decoding
+│   ├── picker.h/.cpp     # the self-drawn drop-down (visible ▼ arrow)
 │   ├── http.h/.cpp       # WinHTTP: JSON fetch + streamed download with progress
 │   ├── json.h            # shared minimal JSON reader
 │   └── main.cpp          # Win32 GUI

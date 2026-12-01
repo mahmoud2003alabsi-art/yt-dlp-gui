@@ -15,6 +15,7 @@
 // ============================================================
 #include "downloader.h"
 
+#include <cctype>
 #include <memory>
 
 #include "http.h"
@@ -322,6 +323,25 @@ std::wstring widenAscii(const std::string& s) {
     return w;
 }
 
+// True when a freshly written file starts with an HTML document marker.
+bool looksLikeHtmlFile(const std::wstring& path) {
+    const HANDLE h = CreateFileW(path.c_str(), GENERIC_READ,
+                                 FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                 OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    char head[80] = {};
+    DWORD got = 0;
+    const BOOL ok = ReadFile(h, head, sizeof(head) - 1, &got, nullptr);
+    CloseHandle(h);
+    if (!ok || got == 0) return false;
+    std::string s(head, static_cast<size_t>(got));
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    const size_t b = s.find_first_not_of(" \t\r\n");
+    if (b == std::string::npos) return false;
+    s = s.substr(b);
+    return s.rfind("<!doctype", 0) == 0 || s.rfind("<html", 0) == 0;
+}
+
 // Post from a worker thread; the window procedure owns the payload.
 // Ownership only leaves the unique_ptr once the message is really queued,
 // so a failed PostMessage cannot leak (and the analyser can see that).
@@ -334,66 +354,69 @@ void postOwned(HWND hwnd, UINT msg, T* payload, LPARAM extra = 0) {
 
 } // namespace
 
-bool Downloader::fetchDrive(const DriveRef& ref, const std::wstring& apiKey, HWND hwnd) {
+bool Downloader::fetchDrive(const DriveRef& ref, HWND hwnd) {
     if (running_.load()) return false;
     joinWorker();
     if (running_.exchange(true)) return false;
     cancelRequested_ = false;
     const bool folder = ref.kind == DriveRef::Kind::Folder;
-    worker_ = std::thread([this, id = ref.id, folder, apiKey, hwnd]() {
-        runFetchDrive(id, folder, apiKey, hwnd);
+    worker_ = std::thread([this, id = ref.id, folder, hwnd]() {
+        runFetchDrive(id, folder, hwnd);
     });
     return true;
 }
 
-void Downloader::runFetchDrive(std::string id, bool folder, std::wstring apiKey,
-                               HWND hwnd) {
-    const std::string key = narrowAscii(apiKey);
+// Reads the public folder page. Google serves the file list inside the page
+// itself, so no API key, no OAuth and no account are involved: this is the
+// same request a browser makes when you open the shared link.
+void Downloader::runFetchDrive(std::string id, bool folder, HWND hwnd) {
     auto* result = new DriveFetchResult();
 
     if (!folder) {
-        http::Response r = http::getText(widenAscii(driveFileUrl(id, key)));
+        const http::Response r = http::getText(widenAscii(driveFilePageUrl(id)));
+        DriveFile f;
         if (!r.ok) {
             result->error = r.error;
-        } else if (r.status != 200) {
+        } else if (!parseDriveFileHtml(r.body, id, f)) {
             result->httpStatus = r.status;
-            result->error = widenAscii(driveErrorMessage(r.body));
+            if (r.status == 404) result->error = L"الملف غير موجود أو الرابط غير صحيح";
+            else if (r.status == 200) result->error = L"لم أتمكّن من قراءة اسم الملف من الصفحة";
+            else result->error = L"Google رفض الطلب (رمز " + std::to_wstring(r.status) + L")";
         } else {
-            DriveFile f;
-            if (parseDriveFileJson(r.body, f)) result->files.push_back(f);
-            else result->error = L"تعذّرت قراءة بيانات الملف من Google";
+            result->files.push_back(std::move(f));
         }
         postOwned(hwnd, WM_APP_DRIVE, result);
         running_ = false;
         return;
     }
 
-    // Folder: walk pages until Google stops handing out nextPageToken.
-    std::string pageToken;
-    for (int page = 0; page < 20; ++page) {
+    // 1) the folder page itself: names, types and sizes, but only the first
+    //    batch of files;
+    // 2) the very light embedded view: every file in the folder, names only.
+    // Merging both gives the most complete list Google is willing to show
+    // without credentials.
+    std::vector<DriveFile> merged;
+    const std::string pages[] = {driveFolderPageUrl(id), driveEmbeddedFolderUrl(id)};
+    for (const std::string& pageUrl : pages) {
         if (cancelRequested_.load()) break;
-        const std::string url = driveListUrl(id, key, pageToken);
-
-        http::Response r = http::getText(widenAscii(url));
+        const http::Response r = http::getText(widenAscii(pageUrl));
         if (!r.ok) {
-            result->error = r.error;
-            break;
+            if (result->error.empty()) result->error = r.error;
+            continue;
         }
-        if (r.status != 200) {
-            result->httpStatus = r.status;
-            result->error = widenAscii(driveErrorMessage(r.body));
-            break;
-        }
+        if (r.status == 404) result->httpStatus = 404;
+        if (r.status != 200) continue;
         std::vector<DriveFile> files;
-        std::string next;
-        if (!parseDriveListJson(r.body, files, next)) {
-            result->error = L"تعذّرت قراءة قائمة المجلد من Google";
-            break;
+        parseDriveFolderHtml(r.body, files);
+        for (auto& f : files) {
+            bool seen = false;
+            for (const auto& m : merged)
+                if (m.id == f.id) { seen = true; break; }
+            if (!seen) merged.push_back(std::move(f));
         }
-        for (auto& f : files) result->files.push_back(std::move(f));
-        if (next.empty()) break;
-        pageToken = next;
     }
+    if (!merged.empty()) result->error.clear();
+    result->files = std::move(merged);
 
     if (cancelRequested_.load()) {
         delete result;
@@ -426,8 +449,17 @@ void Downloader::runUrl(std::wstring url, std::wstring destPath, HWND hwnd) {
         postOwned(hwnd, WM_APP_PROGRESS, p);
     };  // NOSONAR(cpp:S3584): postOwned hands the payload to the window procedure
 
-    const http::DownloadResult r =
+    http::DownloadResult r =
         http::downloadToFile(url, destPath, progress, cancelRequested_);
+
+    // Google sometimes answers with an HTML page ("can't scan this file")
+    // instead of the bytes; never keep that as if it were the video.
+    if (r.ok && looksLikeHtmlFile(destPath)) {
+        DeleteFileW(destPath.c_str());
+        r.ok = false;
+        r.error = L"Google أعاد صفحة تحذير بدل الفيديو — افتح الرابط في المتصفح "
+                  L"ونزّل الملف مباشرة مرة واحدة، ثم أعد المحاولة";
+    }
 
     if (r.cancelled)      postDone(hwnd, ETA_CANCELLED, 0);
     else if (r.ok)        postDone(hwnd, ETA_SUCCESS, 0);

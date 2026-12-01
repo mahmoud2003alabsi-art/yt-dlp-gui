@@ -26,6 +26,7 @@ if(WIN32)
         src/theme.cpp
         src/drive.cpp
         src/http.cpp
+        src/picker.cpp
         resources/app.rc
     )
     target_link_libraries(yt-dlp-gui PRIVATE
@@ -62,5 +63,4 @@ add_executable(test_parser tests/test_parser.cpp src/parser.cpp)
 add_test(NAME parser COMMAND test_parser)
 
 add_executable(test_drive tests/test_drive.cpp src/drive.cpp)
-target_link_libraries(test_drive PRIVATE ole32 uuid)
 add_test(NAME drive COMMAND test_drive)

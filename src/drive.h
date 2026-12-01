@@ -1,15 +1,15 @@
 #pragma once
 // ============================================================
-//  drive.h — Google Drive support (link-shared folders/files).
+//  drive.h — Google Drive support without any credentials.
 //
-//  The parsers and URL builders here are pure functions so they
-//  can be unit-tested on any OS; only the API-key storage needs
-//  Windows.
+//  A folder shared as “anyone with the link” is readable by simply
+//  reading the same public page a browser reads, so this file has no
+//  API key, no OAuth and no Google Cloud project: it parses the
+//  folder page (and, as a fallback, the lightweight
+//  `embeddedfolderview` page) into a list of files.
 //
-//  Drive is reached through the official REST API v3 with an API
-//  key: that key can read anything shared with "anyone with the
-//  link", and it is the only way Google offers to list a folder
-//  from a desktop app without an OAuth login.
+//  Everything here is a pure function so it can be unit-tested on
+//  any OS.
 // ============================================================
 #include <string>
 #include <vector>
@@ -19,7 +19,7 @@ namespace ytdlp_gui {
 // What a Drive link points at.
 struct DriveRef {
     enum class Kind { None, Folder, File };
-    Kind kind = Kind::None;
+    Kind        kind = Kind::None;
     std::string id;                 // Drive file/folder id
     bool valid() const { return kind != Kind::None; }
 };
@@ -27,63 +27,54 @@ struct DriveRef {
 // Recognises drive.google.com folder/file links (and drive.usercontent ones).
 DriveRef parseDriveUrl(const std::string& url);
 
-// A Google API key looks like "AIza" + 35 url-safe characters.
-bool isGoogleApiKey(const std::string& text);
-
 // One file inside a folder listing.
 struct DriveFile {
     std::string id;
     std::string name;
     std::string mime;
-    long long   size = 0;           // bytes, 0 = unknown
-    int         width = 0;          // video only
-    int         height = 0;         // video only
-    double      durationSec = 0.0;  // video only, 0 = unknown
-    bool        video = false;      // mime/extension says video
+    long long   size = 0;       // bytes, 0 = Google did not show it
+    std::string quality;        // "1080p" / "4K" when the name says so
+    bool        video = false;  // mime or extension says video
 };
 
-// files.list for one folder, restricted to the fields we display.
-// pageToken is opaque; pass an empty string for the first page.
-std::string driveListUrl(const std::string& folderId, const std::string& apiKey,
-                         const std::string& pageToken = std::string());
+// Public pages we read (no credentials involved).
+std::string driveFolderPageUrl(const std::string& folderId);
+std::string driveEmbeddedFolderUrl(const std::string& folderId);
+std::string driveFilePageUrl(const std::string& fileId);
 
-// files.get for a single file (metadata only).
-std::string driveFileUrl(const std::string& fileId, const std::string& apiKey);
+// The bytes of a file; `confirm=t` skips Drive's “scan” interstitial.
+std::string driveMediaUrl(const std::string& fileId);
 
-// The raw bytes of a file (redirects to usercontent; Range supported).
-std::string driveMediaUrl(const std::string& fileId, const std::string& apiKey);
+// Decodes a JavaScript string literal (\xHH, \uHHHH, \/ ...) to UTF-8.
+std::string jsUnescape(const std::string& s);
+// Decodes the five HTML entities Drive uses in titles (&amp; &lt; &gt; &quot; &#39;).
+std::string htmlUnescape(const std::string& s);
 
-// Parses the files.list response. Returns false on malformed JSON.
-bool parseDriveListJson(const std::string& json,
-                        std::vector<DriveFile>& out,
-                        std::string& nextPageToken);
+// Pulls every file out of a folder page. `out` is filled with whatever was
+// recognised (may be empty); the return value tells whether the page
+// contained a listing at all.
+bool parseDriveFolderHtml(const std::string& html, std::vector<DriveFile>& out);
 
-// Parses one files.get response.
-bool parseDriveFileJson(const std::string& json, DriveFile& out);
+// Reads the name of a single file page (`<title>name - Google Drive</title>`).
+bool parseDriveFileHtml(const std::string& html, const std::string& id, DriveFile& out);
 
 // True when the mime type or the extension looks like a video.
 bool looksLikeVideo(const std::string& mime, const std::string& name);
 
-// "1080p", "4K", "" when unknown.
+// "1080p" / "1440p" / "4K" / "8K" found in the file name, else "".
+std::string qualityFromName(const std::string& name);
+
+// The quality text shown in the list; "" when the name does not say.
 std::string driveQualityLabel(const DriveFile& f);
 
 // Payload of one listing request (posted to the GUI thread).
 struct DriveFetchResult {
     std::vector<DriveFile> files;
-    std::wstring title;        // folder name when the API returned one
     int          httpStatus = 0;
     std::wstring error;        // transport/parse error, empty on success
 };
 
-// Extracts error.message from a Drive API error body ("" when absent).
-std::string driveErrorMessage(const std::string& json);
-
 // File name safe for the local disk (Windows reserved characters removed).
 std::string sanitizeFileName(const std::string& name);
-
-// ---- API-key storage (Windows) ---------------------------------------
-std::wstring driveKeyPath();          // %LOCALAPPDATA%\yt-dlp-gui\drive.key
-std::wstring loadDriveKey();          // empty when not configured
-bool         saveDriveKey(const std::wstring& key);
 
 } // namespace ytdlp_gui

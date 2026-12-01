@@ -88,7 +88,15 @@ bool openRequest(Session& s, const std::wstring& url, int timeoutMs, std::wstrin
     DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
     WinHttpSetOption(s.request, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof(policy));
 
-    if (!WinHttpSendRequest(s.request, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
+    // Drive only serves the real folder page (the one that carries the file
+    // list) to a normal desktop browser, so present one.  No other header is
+    // needed and nothing secret is sent.
+    static const wchar_t kHeaders[] =
+        L"User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        L"(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36\r\n"
+        L"Accept: text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8\r\n"
+        L"Accept-Language: ar,en-US;q=0.8,en;q=0.7\r\n";
+    if (!WinHttpSendRequest(s.request, kHeaders, (DWORD)-1,
                             WINHTTP_NO_REQUEST_DATA, 0, 0, 0)) {
         err = lastErrorText(GetLastError());
         return false;
