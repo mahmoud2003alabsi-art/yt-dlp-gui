@@ -172,6 +172,7 @@ x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
 
 ```bash
 g++ -std=c++17 -o test_parser tests/test_parser.cpp src/parser.cpp && ./test_parser
+# on Windows add: -lole32 -luuid
 g++ -std=c++17 -o test_drive  tests/test_drive.cpp  src/drive.cpp  && ./test_drive
 # ALL TESTS PASSED / ALL DRIVE TESTS PASSED
 ```
@@ -397,6 +398,7 @@ x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -municode -mwindows \
 
 ```bash
 g++ -std=c++17 -o test_parser tests/test_parser.cpp src/parser.cpp && ./test_parser
+# on Windows add: -lole32 -luuid
 g++ -std=c++17 -o test_drive  tests/test_drive.cpp  src/drive.cpp  && ./test_drive
 # ALL TESTS PASSED / ALL DRIVE TESTS PASSED
 ```

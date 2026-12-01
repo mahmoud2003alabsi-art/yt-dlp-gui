@@ -40,7 +40,7 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -o test_parser tests/test_parser.cpp src/parser.cpp
           ./test_parser
-          g++ -std=c++17 -Wall -Wextra -o test_drive tests/test_drive.cpp src/drive.cpp
+          g++ -std=c++17 -Wall -Wextra -o test_drive tests/test_drive.cpp src/drive.cpp -lole32 -luuid
           ./test_drive
 
       - name: Build resources (manifest with visual styles + DPI awareness)
